@@ -49,5 +49,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: fc_cam_bridge-${{ matrix.name }}
-          path: build_${{ matrix.name }}/fc_cam_bridge.bin
+          path: build_${{ matrix.name }}/RecLink-*.bin
           if-no-files-found: error

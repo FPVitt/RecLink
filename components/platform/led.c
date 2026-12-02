@@ -15,7 +15,8 @@
 #endif
 
 static led_pattern_t s_base = LED_BOOT;
-static uint32_t      s_identify_until;
+static uint32_t      s_over_until;
+static led_pattern_t s_over = LED_ACK;
 
 #if CONFIG_BRIDGE_LED_WS2812
 static led_strip_handle_t s_strip;
@@ -83,13 +84,13 @@ static uint8_t breathe(uint32_t t, uint32_t period)
 
 void led_request(led_pattern_t p) { s_base = p; }
 
-void led_identify(uint32_t ms) { s_identify_until = now_ms() + ms; }
+void led_override(led_pattern_t p, uint32_t ms) { s_over = p; s_over_until = now_ms() + ms; }
 
 void led_service(void)
 {
     uint32_t t = now_ms();
     led_pattern_t p = s_base;
-    if ((int32_t)(s_identify_until - t) > 0) { p = LED_IDENTIFY; }
+    if ((int32_t)(s_over_until - t) > 0) { p = s_over; }
 
     // Pattern timing (identical on every board): v is the on/off/breathe level 0..255.
     uint8_t v = 0;
@@ -101,7 +102,11 @@ void led_service(void)
     case LED_RECORDING:     v = 255; break;
     case LED_CAM_LOST:      v = blink(t, 300, 150); break;
     case LED_FAULT:         v = nblink(t, 100000, 5, 70, 90); break;
-    case LED_IDENTIFY:      v = blink(t, 200, 100); break;
+    case LED_NO_CAMERA:     v = nblink(t, 3000, 3, 90, 140); break;
+    case LED_CAM_ASLEEP:    v = blink(t, 3000, 500); break;
+    case LED_ACK:           v = 255; break;
+    case LED_RESET_WARN:    v = blink(t, 120, 60); break;
+    case LED_RESET_FIRE:    v = 255; break;
     default:                v = 0; break;
     }
 
@@ -116,7 +121,11 @@ void led_service(void)
         [LED_RECORDING]     = {  0, 255,   0},   // green
         [LED_CAM_LOST]      = {255,   0,   0},   // red
         [LED_FAULT]         = {255,   0,   0},   // red
-        [LED_IDENTIFY]      = {255, 255, 255},   // white
+        [LED_NO_CAMERA]     = { 40,  90, 255},   // blue
+        [LED_CAM_ASLEEP]    = {255, 190,   0},   // yellow
+        [LED_ACK]           = {255, 255, 255},   // white
+        [LED_RESET_WARN]    = {255,   0,   0},   // red
+        [LED_RESET_FIRE]    = {255,   0,   0},   // red
     };
     const cfg_t *cfg = cfg_get();
     uint32_t scale = cfg ? cfg->led_brightness : 128;

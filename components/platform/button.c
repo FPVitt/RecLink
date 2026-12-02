@@ -35,10 +35,13 @@ void button_hw_init(void)
     gpio_config(&io);
 }
 
+static bool     was = false;
+static uint32_t down_ms = 0;
+
+uint32_t button_held_ms(void) { return was ? now_ms() - down_ms : 0; }
+
 btn_event_t button_poll(void)
 {
-    static bool     was = false;
-    static uint32_t down_ms = 0;
     static bool     long_fired = false;
     static bool     factory_fired = false;
 
@@ -60,7 +63,7 @@ btn_event_t button_poll(void)
         }
     } else if (was && !long_fired) {
         uint32_t held = t - down_ms;
-        if (held >= 30 && held < 1000) { ev = BTN_SHORT; }
+        if (held >= 30 && held < 1000) { ev = BTN_TAP; }
     }
     was = now;
     return ev;

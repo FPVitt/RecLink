@@ -14,11 +14,15 @@ typedef enum {
     LED_BOOT = 0,        // solid
     LED_FC_DOWN,         // 2 short blinks / 2 s
     LED_CAM_SEARCHING,   // slow breathe
-    LED_CAM_IDLE,        // 1 short blink / 3 s
+    LED_CAM_IDLE,        // 1 short blink / 3 s (camera ready)
     LED_RECORDING,       // solid (green)
     LED_CAM_LOST,        // fast blink
     LED_FAULT,           // 5 fast blinks once
-    LED_IDENTIFY,        // 3 s bright blink override
+    LED_NO_CAMERA,       // 3 short blinks / 3 s: no camera is paired
+    LED_CAM_ASLEEP,      // 1 long blink / 3 s: the paired camera is switched off
+    LED_ACK,             // solid 0.4 s: a button tap was taken (override)
+    LED_RESET_WARN,      // fast strobe: the button has been held 7 s, factory reset at 10 s (override)
+    LED_RESET_FIRE,      // solid: factory reset running (override)
     LED_PATTERN_COUNT,
 } led_pattern_t;
 
@@ -27,12 +31,12 @@ void platform_init(void);
 // LED --------------------------------------------------------------------
 void led_service(void);                 // called from housekeeping @ 5 Hz+
 void led_request(led_pattern_t p);      // set the "base" pattern
-void led_identify(uint32_t ms);         // temporary override
+void led_override(led_pattern_t p, uint32_t ms);   // show p for ms, over the base pattern
 
 // Button ----------------------------------------------------------------
 typedef enum {
     BTN_NONE = 0,
-    BTN_SHORT,           // < 1 s, on release
+    BTN_TAP,             // < 1 s, on release
     BTN_LONG,            // held >= 3 s -- fires once, while still held
     BTN_FACTORY,         // held >= 10 s -- fires once, while still held (supersedes BTN_LONG)
 } btn_event_t;
@@ -45,6 +49,7 @@ typedef enum {
 // "force portal" (BTN_LONG, via portal_supervise) and "factory reset"
 // (BTN_FACTORY, in housekeeping) are runtime-only as a result.
 btn_event_t button_poll(void);
+uint32_t    button_held_ms(void);   // how long the button has been held now (0 = not pressed)
 
 // Task Watchdog aggregation (spec 3.5) --------------------------------
 typedef enum {

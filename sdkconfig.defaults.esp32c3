@@ -34,3 +34,4 @@ CONFIG_BRIDGE_LED_GPIO_NUM=10
 CONFIG_BRIDGE_LED_ACTIVE_LOW=n
 # Official RecLink PCB: portal Wi-Fi always on while disarmed (no trigger option in the UI).
 CONFIG_BRIDGE_BOARD_RECLINK=y
+CONFIG_BRIDGE_IMAGE_NAME="board"

@@ -163,11 +163,20 @@ details summary{cursor:pointer;color:var(--mut);font-size:13px;padding:8px 0}
 #scanout:empty{display:none}
 
 footer{position:sticky;bottom:0;flex:none;background:var(--card);border-top:1px solid var(--line);
-  padding:12px 16px;display:flex;gap:12px;align-items:center}
-footer #save{transition:opacity .12s ease}
-body.dirty footer{border-top-color:var(--acc)}
-body.dirty footer #msg::before{content:"unsaved changes";color:var(--warn);margin-right:8px}
-body:not(.dirty) footer #save{opacity:.6}
+  padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+#fs{flex:1;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--mut)}
+#fs::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--acc)}
+#fs::after{content:"All changes saved"}
+body.dirty footer{border-top-color:var(--warn)}
+body.dirty #fs{color:var(--warn)}
+body.dirty #fs::before{background:var(--warn)}
+body.dirty #fs::after{content:"Unsaved changes"}
+body:not(.dirty) #save{opacity:.6}
+#msg{position:absolute;left:12px;right:12px;bottom:calc(100% + 8px);max-width:636px;margin:0 auto;padding:9px 12px;
+  background:#232a35;border:1px solid var(--line);border-left:3px solid var(--mut);border-radius:8px;
+  font-size:14px;box-shadow:0 4px 14px #0008}
+#msg:empty{display:none}
+#msg.ok{border-left-color:var(--acc)}#msg.bad{border-left-color:var(--dng)}
 
 /* OSD chip editor + preview */
 .osdscreen{position:relative;container-type:inline-size;background:#05070a;
@@ -188,7 +197,7 @@ body:not(.dirty) footer #save{opacity:.6}
 #osdscreen{position:sticky;top:var(--navh,50px);z-index:1}
 .osdline.foc{box-shadow:-.35ch 0 0 -.15ch var(--acc)}
 .osdline[data-i]{cursor:pointer}
-.palette{margin-top:6px}
+#palette{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
 .pgrp>b{flex:0 0 100%;font-size:12px;font-weight:600;color:var(--mut)}
 .pchip,.chip{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}

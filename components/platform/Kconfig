@@ -36,6 +36,14 @@ menu "RecLink board"
         bool "Button is active-low"
         default y
 
+    config BRIDGE_IMAGE_NAME
+        string "Board name used in the release image file name"
+        default ""
+        help
+            The build also writes RecLink-<name>-<version>.bin next to
+            fc_cam_bridge.bin (board = the RecLink PCB, supermini, s3zero).
+            Empty falls back to the chip name.
+
     config BRIDGE_BOARD_RECLINK
         bool "Official RecLink PCB"
         default n

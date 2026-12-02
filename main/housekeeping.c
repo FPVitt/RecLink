@@ -76,7 +76,7 @@ static void heap_watch(bool rebaseline)
     }
 }
 
-static led_pattern_t pick_led(const fc_state_t *fc, cam_link_state_t link, tribool_t recording)
+static led_pattern_t pick_led(const fc_state_t *fc, cam_link_state_t link, tribool_t recording, bool asleep)
 {
     // A watchdog-recovery boot flashes LED_FAULT until roughly the point the
     // link would normally be up; the sticky flag stays until acked in the
@@ -86,8 +86,9 @@ static led_pattern_t pick_led(const fc_state_t *fc, cam_link_state_t link, tribo
     if (!fc->link_up)                  { return LED_FC_DOWN; }
     switch (link) {
     case CAM_LINK_READY: return LED_CAM_IDLE;
-    case CAM_LINK_LOST:  return LED_CAM_LOST;
-    case CAM_LINK_IDLE:  return LED_CAM_IDLE;
+    case CAM_LINK_IDLE:  return LED_NO_CAMERA;                     // nothing paired
+    case CAM_LINK_LOST:
+    case CAM_LINK_SCAN:  return asleep ? LED_CAM_ASLEEP : (link == CAM_LINK_LOST ? LED_CAM_LOST : LED_CAM_SEARCHING);
     default:             return LED_CAM_SEARCHING;
     }
 }
@@ -201,8 +202,8 @@ static void hk_task(void *arg)
         // Publish the decoded arm state for every task (BLE quieting, bond-erase guard).
         // An unknown state (link down / not yet decoded) changes nothing.
         if (fc.link_up && fc.armed_valid) { flight_note_armed(fc.armed); }
-        cam_link_state_t cam_link; tribool_t cam_rec;
-        cam_state_get_brief(&cam_link, &cam_rec);          // not the whole ~450 B cam_state_t
+        cam_link_state_t cam_link; tribool_t cam_rec; bool cam_asleep;
+        cam_state_get_brief(&cam_link, &cam_rec, &cam_asleep);          // not the whole ~450 B cam_state_t
 
         // --- flags upkeep -------------------------------------------
         if (fc.link_up) { bridge_flag_clear(FLAG_FC_OFFLINE); }
@@ -220,12 +221,16 @@ static void hk_task(void *arg)
         }
 
         // --- LED -------------------------------------------------
-        led_request(pick_led(&fc, cam_link, cam_rec));
+        led_request(pick_led(&fc, cam_link, cam_rec, cam_asleep));
         led_service();
 
         // --- button --------------------------------------------
         btn_event_t be = button_poll();
-        if (be == BTN_SHORT) { led_identify(3000); }
+        // Tap: connect the camera now (wakes an asleep GoPro, skips the reconnect wait). Not while
+        // armed -- the same guard as the factory reset: never disturb a flying aircraft's camera link.
+        if (be == BTN_TAP && !fc.armed && !flight_may_be_airborne()) { cam_connect_now(); led_override(LED_ACK, 400); }
+        // Held 7 s+: strobe, "let go now to cancel" -- the factory reset fires at 10 s.
+        if (button_held_ms() >= 7000 && !fc.armed && !flight_may_be_airborne()) { led_override(LED_RESET_WARN, 300); }
         // Factory reset (spec 11.0), runtime-only gesture (>= 10 s held, same
         // pin as portal force-open) -- refused while armed, matching the
         // portal's own guard on this action (never disrupt a flying aircraft
@@ -233,9 +238,10 @@ static void hk_task(void *arg)
         // (see platform.h), so there's no boot-time equivalent any more.
         if (be == BTN_FACTORY && !fc.armed && !flight_may_be_airborne()) {   // hint outlives a lost FC link
             ESP_LOGW(TAG, "factory reset (button held 10 s)");
+            led_override(LED_RESET_FIRE, 2000); led_service();
             cfg_factory_erase();
             cam_erase_all_bonds();
-            vTaskDelay(pdMS_TO_TICKS(200));
+            vTaskDelay(pdMS_TO_TICKS(700));
             esp_restart();
         }
 
@@ -262,7 +268,12 @@ static void hk_task(void *arg)
         }
         // Remote ID first: its RID_RX request and test state feed portal_supervise's AP guard.
         bool rid_rebase = rid_supervise(&rid_sup, &fc, c, now_ms());
-        portal_supervise(fc.armed || flight_may_be_airborne(), trig, be == BTN_LONG);
+#ifdef CONFIG_BRIDGE_BOARD_RECLINK
+        const bool btn_portal = false;   // the RecLink board has only a pad: its portal is always on while disarmed
+#else
+        const bool btn_portal = (be == BTN_LONG) && c->wifi.portal_trigger == PORTAL_TRIG_BUTTON;   // only that mode uses the hold
+#endif
+        portal_supervise(fc.armed || flight_may_be_airborne(), trig, btn_portal);
 
         // --- camera liveness (spec 3.5) ----------------------
         if (now_ms() - last_liveness > 1000) {

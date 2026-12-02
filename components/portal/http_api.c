@@ -117,6 +117,9 @@ static esp_err_t h_status(httpd_req_t *r)
 #ifdef CONFIG_BRIDGE_BOARD_RECLINK
     cJSON_AddBoolToObject(j, "reclink_board", true);     // the UI hides the "Open the portal" option
 #endif
+#if CONFIG_BRIDGE_LED_WS2812
+    cJSON_AddBoolToObject(j, "led_rgb", true);           // only an RGB pixel can dim: the UI shows the brightness
+#endif
 
     cJSON *flags = cJSON_AddArrayToObject(j, "flags");
     uint32_t fl = bridge_flags_all();
@@ -887,7 +890,7 @@ static esp_err_t h_rid_test(httpd_req_t *r)
             ? "{\"ok\":false,\"error\":\"remote id memory allocation failed at boot\"}"
             : "{\"ok\":false,\"error\":\"remote id was not enabled at boot -- reboot first\",\"reboot_required\":true}");
     }
-    int secs = 30;
+    int secs = 10;
     char *body = read_body(r, 64);
     cJSON *j = body ? cJSON_Parse(body) : NULL;
     free(body);
@@ -908,13 +911,6 @@ static esp_err_t h_rid_test(httpd_req_t *r)
 }
 
 // ---- misc ---------------------------------------------------
-static esp_err_t h_identify(httpd_req_t *r)
-{
-    led_identify(3000);
-    httpd_resp_sendstr(r, "{\"ok\":true}");
-    return ESP_OK;
-}
-
 // Acknowledge the WDT_RECOVERED sticky flag (spec 3.4 flag table).
 static esp_err_t h_flags_ack(httpd_req_t *r)
 {
@@ -972,7 +968,7 @@ static esp_err_t h_ota(httpd_req_t *r)
              (unsigned)esp_get_free_heap_size());
     if (total < 65536) {
         httpd_resp_set_status(r, "400 Bad Request");
-        httpd_resp_sendstr(r, "{\"ok\":false,\"error\":\"too small -- upload build/fc_cam_bridge.bin\"}");
+        httpd_resp_sendstr(r, "{\"ok\":false,\"error\":\"too small -- upload the RecLink-<board>-<version>.bin file\"}");
         return ESP_OK;
     }
     // Free the single core for Wi-Fi + flash: drop the BLE link and disable
@@ -1129,7 +1125,6 @@ void http_api_register(httpd_handle_t s)
         { "/api/camera/test",   HTTP_POST, h_cam_test,    NULL },
         { "/api/clock/sync",    HTTP_POST, h_clock_sync,  NULL },
         { "/api/flags/ack",     HTTP_POST, h_flags_ack,   NULL },
-        { "/api/identify",      HTTP_POST, h_identify,    NULL },
         { "/api/reboot",        HTTP_POST, h_reboot,      NULL },
         { "/api/ota",           HTTP_POST, h_ota,         NULL },
         { "/api/logs",          HTTP_GET,  h_logs,        NULL },

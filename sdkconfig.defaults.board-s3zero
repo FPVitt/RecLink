@@ -16,3 +16,5 @@ CONFIG_BRIDGE_LED_GPIO_NUM=21
 # make the bootloader reject a 4 MB part, so override it here.
 # CONFIG_ESPTOOLPY_FLASHSIZE_8MB is not set
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# Release image file name: RecLink-s3zero-<version>.bin
+CONFIG_BRIDGE_IMAGE_NAME="s3zero"

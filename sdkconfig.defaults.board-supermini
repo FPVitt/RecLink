@@ -14,3 +14,5 @@ CONFIG_BRIDGE_LED_GPIO_NUM=8
 CONFIG_BRIDGE_LED_ACTIVE_LOW=y
 # Not the official board: keep the "Open the portal" option.
 CONFIG_BRIDGE_BOARD_RECLINK=n
+# Release image file name: RecLink-supermini-<version>.bin
+CONFIG_BRIDGE_IMAGE_NAME="supermini"

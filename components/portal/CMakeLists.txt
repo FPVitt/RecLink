@@ -9,7 +9,7 @@ idf_component_register(
 # Portal assets: comments dropped, then gzipped at build time and embedded into the app image
 # (spec 10.3: "gzip-precompressed", budget 46,000 B transferred -- measured on these .gz
 # outputs). Raw sources (with their comments) are checked in; the .gz artefacts are build
-# outputs. www_pack.py: JS whole-line // comments and CSS /* */ blocks only.
+# outputs. www_pack.py: JS whole-line and trailing // comments, CSS /* */ blocks, JS indentation.
 set(WWW "${CMAKE_CURRENT_SOURCE_DIR}/www")
 idf_build_get_property(python PYTHON)
 set(GZS "")

@@ -131,6 +131,8 @@ static volatile bool s_wake_rec;                  // ctrl_task: recording wanted
 void cam_wake_for_record(bool on) { s_wake_rec = on; }
 static volatile uint32_t s_wake_portal_until;    // portal test record on an asleep camera; 0 = none
 void cam_wake_now(void) { uint32_t t = now_ms() + 30000u; s_wake_portal_until = t ? t : 1; }
+static volatile bool s_connect_req;                // button tap: handled in the cam_task loop
+void cam_connect_now(void) { cam_wake_now(); s_connect_req = true; }
 
 static bool pen_active(int bi)
 {
@@ -1329,6 +1331,12 @@ static void cam_task(void *arg)
                 if (s_off_streak < 255) { s_off_streak++; }
                 go_lost("camera switched off", false);
             }
+        }
+
+        // ---- button tap: connect now (cam_connect_now) -----------
+        if (s_connect_req) {
+            s_connect_req = false;
+            if (s_cs.link == CAM_LINK_LOST) { s_off_hold_ms = 0; s_backoff_idx = 0; begin_scan(); }
         }
 
         // ---- LOST backoff -> rescan ----------------------------

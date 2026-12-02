@@ -3,7 +3,12 @@
 if (location.search) { try { history.replaceState({}, '', location.pathname); } catch (e) {} }
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const msg = t => { $('#msg').textContent = t; };
+let msgT = 0;
+const msg = t => {   // result toast above the bar: red for a failure, green for a save, gone after 9 s
+  const m = $('#msg'); m.textContent = t;
+  m.className = /\b(not|no|fail\w*|could|busy|must|full|choose|enable|has not)\b/i.test(t) ? 'bad' : /saved|applied|forgotten/i.test(t) ? 'ok' : '';
+  clearTimeout(msgT); msgT = setTimeout(() => { m.textContent = ''; }, 9000);
+};
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
 // ---- tabs ----
@@ -970,13 +975,14 @@ function setField(name, val) {
   const el = document.querySelector(`[name="${CSS.escape(name)}"]`);
   if (!el) return;
   if (el.type === 'checkbox') el.checked = !!val;
-  else el.value = val;
+  else el.value = el.dataset.k ? +(val / el.dataset.k).toFixed(3) : val;   // data-k: stored in ms, shown in s
 }
 function getField(name) {
   const el = document.querySelector(`[name="${CSS.escape(name)}"]`);
   if (!el) return undefined;
   if (el.dataset.m !== undefined) return Number(el.dataset.m);   // Remote ID distances: metres, whatever is shown
   if (el.type === 'checkbox') return el.checked;
+  if (el.dataset.k) return Math.round(Number(el.value) * el.dataset.k);
   if (el.type === 'number') return el.value === '' ? 0 : Number(el.value);
   const v = el.value;
   if (el.tagName === 'SELECT' && /^-?\d+$/.test(v)) return Number(v);
@@ -1021,6 +1027,7 @@ function collectConfig(auto) {      // auto: only the Cam control and OSD tabs
   for (let i = 0; i < presetN; i++) { c.preset.bands[i] = c.preset.bands[i] || {}; c.preset.bands[i].gp = gpz[i] || {}; }
   if (auto) return c;
   c.msp.baud = Number(c.msp.baud);
+  c.rid.warn.bearing = 0;               // bearing style is always Auto
   c.rid.ignore = ridIgnore();            // replaces the whole stored list; blanks/duplicates dropped
   return c;
 }
@@ -1469,7 +1476,6 @@ $('#syncnow').onclick = async () => {
   if (r.ok) msg('sync queued' + (r.last_delta_ms != null ? ' (previous delta ' + r.last_delta_ms + ' ms)' : ''));
   else msg('sync not done: ' + (r.error || 'failed'));
 };
-$('#identify').onclick = () => { post('/api/identify'); msg('LED blinking for 3 s'); };
 $('#reboot').onclick = () => { if (confirm('Reboot the bridge? The portal drops for ~10 s.')) { post('/api/reboot'); msg('rebooting…'); } };
 $('#factory').onclick = () => {
   if (!confirm('Factory reset: erase ALL settings AND camera pairing, then reboot. Continue?')) return;
@@ -1490,7 +1496,7 @@ $('#flash-cancel').onclick = () => { $('#flash').hidden = true; };
 $('#otago').onclick = () => {
   const f = $('#otafile').files[0];
   if (!f) return msg('choose a .bin file first');
-  if (f.size < 500000) return msg('that file looks too small — use build/fc_cam_bridge.bin');
+  if (f.size < 500000) return msg('that file looks too small — use the RecLink-…-version.bin file');
   const erase = $('#otaerase').checked;
   $('#flash-info').innerHTML = 'Flash <b>' + (f.size / 1024 | 0) + ' KB</b> now?'
     + (erase ? ' <span class="warn-inline">All settings and camera pairing will be erased.</span>' : '')
@@ -1592,7 +1598,8 @@ async function poll() {
   } catch (e) { setOffline(true); return; }
   setOffline(false);
   lastStatus = s;
-  $('#wifi-trig').hidden = !!s.reclink_board;
+  $('#led-sec').hidden = !s.led_rgb;   // a plain LED cannot dim
+  $('#wifi-trig').hidden = $('#wifi-tmo').hidden = !!s.reclink_board;   // fixed on the RecLink board: always on while disarmed, never auto-closes
 
   $('#fw').textContent = 'fw ' + s.fw + ' · up ' + fmtUp(s.uptime_s);
   const m = s.msp, c = s.camera, cs = s.cam_state;
@@ -1721,9 +1728,8 @@ async function poll() {
     try { localStorage.setItem('gpmodel', gpModel); } catch (e) {}
     gpRender();
   }
-  { const za = cs && cs.zone_apply, t = paired ? gpApplyText(za) : '\u2014';
-    put('zap', t, za && (za.state === 'partial' || za.state === 'failed') ? 'warn' : za && za.state === 'ok' ? 'ok' : '');
-    const gs = $('#gp-state'); if (gs.textContent !== t) gs.textContent = paired ? 'Last apply \u2014 ' + t : ''; }
+  { const za = cs && cs.zone_apply, t = paired && getField('preset.enabled') ? gpApplyText(za) : '\u2014';   // only with zone control on
+    put('zap', t, za && (za.state === 'partial' || za.state === 'failed') ? 'warn' : za && za.state === 'ok' ? 'ok' : ''); }
   $('#stat-more').hidden = !$('#stat-detail .kv:not([hidden])');
 
   $('#aux').textContent = (fcUp && m.aux && m.aux.length)
@@ -1846,8 +1852,8 @@ function ridOsdDist(m) {
   if (imp()) { const ft = Math.round(m * FT); return ft < 1000 ? ft + 'FT' : (m / MI).toFixed(1) + 'MI'; }
   return m < 1000 ? m + 'M' : (m / 1000).toFixed(1) + 'KM';
 }
-function ridText(n, m, v, on) {      // n: aircraft id 1-9; v: 0 level, 1 above, 2 below; on: the leading ! is lit
-  return (on ? '!' : ' ') + 'RID' + n + ' ' + ridOsdDist(m) + ' ' + ['↗', '↗', 'NE', '045'][+getField('rid.warn.bearing')] + ['', '+', '-'][v | 0];
+function ridText(n, m, v, on) {      // n: drone id 1-9; v: 0 level, 1 above, 2 below; on: the leading ! is lit
+  return (on ? '!' : ' ') + 'RID' + n + ' ' + ridOsdDist(m) + ' ' + '↗' + ['', '+', '-'][v | 0];
 }
 
 const ridIgn = () => $$('[name^="rid.ignore."]');
@@ -1914,9 +1920,8 @@ function ridDemo(ph) {
 }
 const ridRpLine = () => [0, 1, 2, 3].findIndex(i => ($(`[name="osd.lines.${i}"]`).value || '').includes('%rp'));
 function ridNol() {
-  const none = ridRpLine() < 0;
-  $('#osd-nol').hidden = !none;
-  $('#rid-nol').hidden = !(none && getField('rid.enabled'));
+  const none = ridRpLine() < 0 && getField('rid.enabled');   // Remote ID on, but no line carries its warning
+  $('#osd-nol').hidden = $('#rid-nol').hidden = !none;
 }
 setInterval(() => {
   if (document.hidden || REDUCED.matches || !$('#osd').classList.contains('on') || ridRpLine() < 0) return;
@@ -1930,7 +1935,7 @@ const fmtDist = m => imp() ? (m * FT < 1000 ? Math.round(m * FT) + ' ft' : (m / 
 buildGrid($('#rid-health'), [['rh-state','Remote ID'],['rh-hdg','Heading'],['rh-ble','Bluetooth'],['rh-wifi','Wi-Fi'],['rh-fault','Faults']]);
 function ridTestText(t) {
   if (!t || t.state === 'idle') return 'none since boot';
-  const n = t.ble_frames + ' BLE' + (t.wifi ? ', ' + t.wifi_frames + ' Wi-Fi (' + t.beacon + ' beacon, ' + t.nan + ' NAN)' : '') + ' frames, ' + t.aircraft + ' aircraft';
+  const n = t.ble_frames + ' BLE' + (t.wifi ? ', ' + t.wifi_frames + ' Wi-Fi (' + t.beacon + ' beacon, ' + t.nan + ' NAN)' : '') + ' frames, ' + t.aircraft + ' drones';
   return t.state === 'run' ? 'running, ' + t.secs_left + ' s left, ' + n : (t.aborted ? 'stopped early (armed), ' : '') + n;
 }
 function ridStatus(s) {
@@ -1959,17 +1964,17 @@ $('#rid-reboot-btn').onclick = () => {
 $('#rid-testbtn').onclick = () => {
   if (document.body.classList.contains('dirty')) return msg('Save first: the test uses saved settings.');
   const w = +getField('rid.mode') !== 0;
-  ask('Test reception for 30 s?', w
-    ? 'Wi-Fi is included: the bridge\u2019s Wi-Fi drops for ~30 s and your phone disconnects. Reconnect after ~40 s and reopen this page.'
+  ask('Test reception for 10 s?', w
+    ? 'Wi-Fi is included: the bridge\u2019s Wi-Fi drops for ~10 s and your phone disconnects. Reconnect after ~20 s and reopen this page.'
     : 'Bluetooth only: this page stays connected.', w ? 'Start (drops Wi-Fi)' : 'Start', ridTest);
 };
 async function ridTest() {
   msg('starting…');
   let x, r = {};
   try {
-    x = await fetch('/api/rid/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secs: 30})});
+    x = await fetch('/api/rid/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secs: 10})});
     r = await x.json().catch(() => ({}));
-  } catch (e) { return msg('No answer. If it started, reconnect in ~40 s.'); }
+  } catch (e) { return msg('No answer. If it started, reconnect in ~20 s.'); }
   if (r.reboot_required) { ridRebootSaved = true; ridStatus(lastStatus); }
   msg(x.status === 409 ? 'Not while armed.' : x.status === 503 ? 'Busy: try again.'
     : x.status === 412 ? (r.reboot_required ? 'Reboot first.' : 'Turn on and Save first.')
@@ -1988,7 +1993,7 @@ function ridTestList(d) {
   const box = $('#rid-tlist'), ac = d.ac || [];
   box.textContent = '';
   setText($('#rid-tempty'), ac.length ? (ac.some(a => a.dist_m != null) ? '' : 'Range/bearing need a GPS fix.')
-    : d.state === 'run' ? 'No aircraft heard yet.' : 'No aircraft heard in this test.');
+    : d.state === 'run' ? 'No drones heard yet.' : 'No drones heard in this test.');
   ac.forEach(a => {
     const c = el('div', 'tac'), h = el('b', 'mono'), g = el('div');
     h.textContent = (a.n ? 'RID' + a.n + ' · ' : '') + a.id; g.textContent = [SRC[a.src] || a.src, a.age_ms / 1000 + ' s ago', a.dist_m != null && a.brg != null && rngBrg(a)].filter(Boolean).join(' · ');
@@ -2013,7 +2018,7 @@ function ridMkRow() {
   const r = el('div', 'ridrow'), L = el('div', 'rl'), R = el('div', 'rr');
   const f = r._f = {id: el('div', 'mono'), a: el('div'), b: el('div', 'muted'), lv: el('b'), btn: el('button', 'ghost')};
   f.btn.type = 'button'; f.btn.textContent = 'Ignore';
-  f.btn.onclick = () => ask('Ignore this aircraft?', '“' + r._id + '” is added to your own-aircraft list: no more warnings for it. Only do this for your own aircraft.', 'Add to my aircraft', () => ridIgnoreAdd(r._id), true);
+  f.btn.onclick = () => ask('Ignore this drone?', '“' + r._id + '” is added to your own-drone list: no more warnings for it. Only do this for your own drone.', 'Add to my drones', () => ridIgnoreAdd(r._id), true);
   [f.id, f.a, f.b].forEach(x => L.appendChild(x)); R.appendChild(f.lv); R.appendChild(f.btn);
   r.appendChild(L); r.appendChild(R); return r;
 }
@@ -2050,7 +2055,7 @@ async function ridNearPoll() {
 }
 function ridIgnoreAdd(id) {
   const free = ridIgn().find(e => !e.value.trim());
-  if (!free) return msg('My aircraft list is full.');
+  if (!free) return msg('My drones list is full.');
   free.value = id; setDirty(true, free); ridUi(); msg('Added. Save to apply.');
 }
 

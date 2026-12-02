@@ -127,7 +127,7 @@ The pin map is a build-time board profile. The default is the RecLink PCB (MSP o
 LED on GPIO10 active-high). On that board the portal Wi-Fi is always on while disarmed (and off while
 armed), so the portal's "Open the portal" option is hidden; the prototype boards keep it
 (`CONFIG_BRIDGE_BOARD_RECLINK`). For a generic **ESP32-C3 SuperMini** (MSP on UART1 GPIO6/GPIO7, LED on GPIO8
-active-low) use the release image `fc_cam_bridge-esp32c3-supermini.bin`, or build it yourself:
+active-low) use the release image `RecLink-supermini-<version>.bin`, or build it yourself:
 
 ```sh
 idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32c3;sdkconfig.defaults.board-supermini" \
@@ -142,9 +142,41 @@ idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkc
        -B build_s3zero set-target esp32s3 build
 ```
 
-An RGB LED shows each state in its own colour (same blink timing as the plain LED): white = booting,
-purple = no flight controller, amber = searching for the camera, cyan = camera ready, green = recording,
-red = camera lost. The LED does not change while the config portal is open. `led_brightness` in the portal's System tab dims it.
+### The button and the LED
+
+**Button.** Tap it while disarmed to **connect the camera now**: it wakes a GoPro that is switched
+off and skips the reconnect wait (the LED flashes white once). Hold it **10 s** for a **factory
+reset**: from 7 s the LED strobes red, which means let go now to cancel; at 10 s it goes solid red,
+erases the settings and camera pairings, and reboots. Both are refused while armed and are never
+evaluated at boot (GPIO9 is the ROM download-mode strap). On the SuperMini and S3, with *Open the
+portal* set to *Only after holding the button*, a 3 s hold opens or closes the portal.
+
+**RecLink board.** There is no button, only a pad. The portal is always on while disarmed, never
+auto-closes, and its two settings (*Open the portal*, *Portal auto-close*) are not shown. The pad is
+the round test pad on the back of the board, directly above the GND pad. Touch it and the GND pad
+together with tweezers or a bit of wire: a quick touch is the tap, and holding the short for 10 s
+is the factory reset.
+
+![The reset pad on the back of the RecLink board: the test pad (1) above the GND pad (2), bridged with a wire](docs/reclink-board-reset-pad.png)
+
+**LED.**
+
+| Pattern | Meaning |
+|---|---|
+| Solid | Booting |
+| 2 short blinks / 2 s | No flight controller link |
+| 3 short blinks / 3 s | No camera paired |
+| Slow breathe | Searching for the camera |
+| 1 long blink / 3 s | The paired camera is switched off (asleep) |
+| 1 short blink / 3 s | Camera ready |
+| Solid | Recording |
+| Fast blink | Camera lost |
+
+On an RGB LED (the S3-Zero) each state also has its own colour: white = booting, purple = no
+flight controller, blue = no camera paired, amber = searching, yellow = camera asleep, cyan =
+camera ready, green = recording, red = camera lost. `led_brightness` in the portal's System tab
+dims it; it is shown only on boards with an RGB LED. The LED does not change while the config
+portal is open.
 
 Other boards: copy `sdkconfig.defaults.board-supermini` and change the `CONFIG_BRIDGE_*` pins.
 
@@ -183,7 +215,7 @@ While the aircraft is disarmed, RecLink hosts an open Wi-Fi network
   message on the line that holds `%rp`.
 - **Remote ID** — switch the receiver on, choose Bluetooth / Wi-Fi / both, set
   the warning distances and options, list your own aircraft to ignore, see the
-  aircraft heard right now, and run a 30 s reception test that lists them
+  aircraft heard right now, and run a 10 s reception test that lists them
   (ID, range, bearing, above/below).
 - **Binding** — pair, list and forget cameras; a guided pairing flow for GoPro (with a
   GoPro Labs QR shortcut) and for DJI (pick the camera from a list, confirm the
@@ -251,21 +283,21 @@ Early development. The firmware builds for both targets and the full feature set
 is implemented, and it has been bench-tested on real ESP32-C3 hardware wired to
 a Betaflight FC and a GoPro HERO11 Black — MSP link, OSD rendering, recording
 triggers, the config portal and the settings-based zone presets all working.
-Version 0.3.4 is a **pre-release and may contain bugs**. It reads the GoPro's
-own preset list (simple zones are now the default and pick from it), adds the
-`%pn` OSD token for the current GoPro preset name, makes zone pushes reliable on
-a HERO12 (the colour profile is set first, because changing it resets the other
-settings), shows only the options the camera offers in the zone editor, leaves a
-GoPro you switched off asleep, moves *Wake at power-up* to the Binding tab (one
-camera at a time), saves the Cam control and OSD tabs as you edit, and replaces
-the OSD editor with drag and drop. It was bench-tested on a HERO12 Black: zone
-pushes (15 of 15), simple zones, the preset list, `%pn` in the portal, wake at
-power-up and the new OSD editor. **Not checked:** `%pn`, `%bi` and `CAM ASLEEP`
-on real goggles, other GoPro models, waking an asleep GoPro by arming or by the
-record switch, and the OSD editor on a phone. The portal's web files are
-45,947 B gzipped, under the 46,000 B budget in the spec. Version 0.3.3 (GoPro
-simple zones, DJI pairing in the portal, quicker camera swaps, the reworked
-Status tab, a tidier OSD token set) and 0.3.2 were pre-releases as well. Several protocol
+Version 0.4.0 is a **pre-release and may contain bugs**. It reworks the button and the LED
+(a tap connects the camera now and wakes a GoPro that is switched off; a 7 s hold strobes the LED
+red as a warning before the 10 s factory reset; the LED tells "no camera paired" and "camera
+asleep" apart from "ready"; the identify blink is gone), fixes the RecLink board's portal settings
+(always on while disarmed, never auto-closes, the two options are hidden) and documents the board's
+reset pad, shows the timing settings in seconds, replaces the bottom bar with a state dot and a
+result toast, tidies the Remote ID, OSD and Cam control tabs, calls the aircraft a drone, and names
+the release images `RecLink-<board>-<version>.bin`. **Not checked on hardware:** all of the above
+(the build is bench-untested), plus what 0.3.4 left open: `%pn`, `%bi` and `CAM ASLEEP` on real
+goggles, other GoPro models, waking an asleep GoPro by arming or by the record switch, and the OSD
+editor on a phone. The portal's web files are 43,782 B gzipped, under the 46,000 B budget in the
+spec. Version 0.3.4 (GoPro preset list, simple zones by default, the `%pn` OSD token, reliable zone
+pushes on a HERO12, a GoPro you switch off left asleep, *Wake at power-up* on the Binding tab,
+autosave, the drag-and-drop OSD editor; bench-tested on a HERO12 Black), 0.3.3 and 0.3.2 were
+pre-releases as well. Several protocol
 constants are still assumed pending verification against a live GoPro / DJI
 capture (see [VERIFY.md](VERIFY.md)). The Remote ID receiver (new in 0.3.0) has
 been built for every board profile and booted on the ESP32-C3 board; its Wi-Fi

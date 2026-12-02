@@ -112,6 +112,7 @@ void      cam_rid_scan_update(void);            // Remote ID listening changed: 
 void      cam_wake_for_record(bool on);         // ctrl: recording was asked for while not connected -> may wake an asleep camera
 bool      cam_is_asleep(const uint8_t addr[6]);  // portal: this bonded camera's advert says asleep (recent)
 void      cam_wake_now(void);                   // portal: wake an asleep camera (allowed for 30 s or until READY)
+void      cam_connect_now(void);                // button tap: wake it, skip the reconnect wait, scan now
 uint32_t  cam_notify_drops(void);              // BLE notifications lost to a full queue (monotonic)
 uint32_t  cam_link_age_ms(void);              // time in the current link state
 const char *cam_scan_state(void);             // "off" / "active" / "gentle" / "rid"

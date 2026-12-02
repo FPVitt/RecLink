@@ -11,6 +11,7 @@
 // the reception test through rid_test_*) plus a task notification; this task alone drives the
 // driver. The one call outside it stays portal_stop()'s esp_wifi_stop() on the arm edge.
 // rid_task never calls the Wi-Fi driver.
+#include "sdkconfig.h"
 #include "portal.h"
 #include "cfg.h"
 #include "platform.h"
@@ -196,6 +197,7 @@ static void portal_session(void)
             break;
         }
 
+#ifndef CONFIG_BRIDGE_BOARD_RECLINK         // the RecLink board's portal never auto-closes (spec 10.1)
         const cfg_t *c = cfg_get();
         uint32_t timeout_ms = (uint32_t)c->wifi.portal_timeout_min * 60u * 1000u;
         uint32_t up   = now_ms() - s_opened_ms;
@@ -204,6 +206,7 @@ static void portal_session(void)
             applog_note("portal idle timeout");
             break;
         }
+#endif
     }
 
     portal_teardown();
