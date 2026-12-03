@@ -172,7 +172,7 @@ static esp_err_t h_status(httpd_req_t *r)
     cJSON *clk = cJSON_AddObjectToObject(j, "clock");
     bool readable, last_ok, ever; int32_t delta_ms; uint32_t last_res;
     ctrl_clock_status(&readable, &delta_ms, &last_ok, &last_res, &ever);
-    if (strcmp(cfg->camera.brand, "dji") == 0) { readable = false; }
+    if (strcmp(cfg->camera.brand, "dji") == 0 || strcmp(cfg->camera.brand, "nano") == 0) { readable = false; }
     cJSON_AddBoolToObject(clk, "enabled", cfg->clock.enabled);
     cJSON_AddBoolToObject(clk, "readable", readable);
     if (cam.cam_utc_ms.valid) { cJSON_AddNumberToObject(clk, "cam_utc", (double)(cam.cam_utc_ms.v / 1000)); }

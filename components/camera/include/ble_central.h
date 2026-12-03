@@ -54,6 +54,9 @@ esp_err_t ble_central_connect(const uint8_t addr[6], uint8_t addr_type);
 esp_err_t ble_central_secure(void);         // initiate pairing/encryption
 esp_err_t ble_central_discover_all(void);    // svc + char + cccd
 
+// Diagnostics: the i-th discovered characteristic. False once i is past the end.
+bool      ble_central_chr_info(int i, ble_uuid_any_t *uuid, uint16_t *val_handle, uint8_t *props);
+
 // Resolve a characteristic value handle by UUID (after BLE_EVT_DISC_DONE).
 uint16_t  ble_central_val_handle(const ble_uuid_t *chr_uuid);
 

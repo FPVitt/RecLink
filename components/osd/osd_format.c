@@ -62,6 +62,8 @@ size_t osd_cam_model_short(char *out, size_t cap, const char *model)
         snprintf(t, sizeof(t), "A%.*s%s", n, d, strstr(model, "Pro") ? "P" : "");
     } else if (strncmp(model, "Osmo 360", 8) == 0) {
         snprintf(t, sizeof(t), "O360");
+    } else if (strncmp(model, "Osmo Nano", 9) == 0) {
+        snprintf(t, sizeof(t), "NANO");
     } else if (strncmp(model, "Osmo", 4) == 0) {
         snprintf(t, sizeof(t), "DJI");
     }

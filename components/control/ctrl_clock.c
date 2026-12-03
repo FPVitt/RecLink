@@ -200,6 +200,13 @@ void ctrl_clock_tick(const ctrl_ctx_t *c)
 {
     char why[64];
 
+    if (strcmp(c->cfg->camera.brand, "nano") == 0) {      // no clock command is known for the Osmo Nano
+        if (S.force_req) { applog_note("F6: clock sync is not supported on the Osmo Nano"); }
+        S.force_req = false;
+        S.phase = PH_IDLE;
+        return;
+    }
+
     // active state machine first
     if (S.phase == PH_READ_WAIT) { handle_read(c); return; }
     if (S.phase == PH_VERIFY_WAIT) { handle_verify(c); return; }

@@ -82,7 +82,9 @@ PIDs, or navigation.
 | Brand | Models | Protocol |
 |---|---|---|
 | GoPro | **Supported:** HERO 9 / 10 / 11 / 12 / 13 (and newer with the same BLE API); HERO11 Black is the bench-tested one. **Mission 1 / Mission 1 Pro: expected, unverified** (may need two-byte setting ids this firmware does not speak; BLE advertising unknown). HERO8 and older are not supported (no Open GoPro BLE) | [Open GoPro](https://gopro.github.io/OpenGoPro/) BLE |
-| DJI | **Supported:** Osmo Action 4 / 5 Pro / 6 and Osmo 360. Only one DJI camera, an Osmo Action 6, has been bench-tested (pairing, connecting, status, a short test recording); record, mode switch and status are implemented from DJI's open-source demo (the Action-line protocol), but behaviour per model is not confirmed. **Osmo Nano: not expected to work** — it speaks a different DJI protocol that this driver does not implement | DUML over BLE |
+| DJI | **Supported:** Osmo Action 4 / 5 Pro / 6 and Osmo 360. Only one DJI camera, an Osmo Action 6, has been bench-tested (pairing, connecting, status, a short test recording); record, mode switch and status are implemented from DJI's open-source demo (the Action-line protocol), but behaviour per model is not confirmed. **Osmo Nano: experimental and untested** — it has its own driver, written from open-source protocol work and never run against a Nano; record, status, battery, resolution and mode switching are implemented, clock sync, GPS position and highlight tags are not, and recording is not expected to work in timelapse. Pair it from its Vision Dock with *Pair DJI* | DUML over BLE (R SDK for Action / 360, classic DUML for the Nano) |
+
+While the Nano driver is being brought up it writes **extended logs** (System tab → Log → Copy / Download; full traffic on the USB serial console). To switch that off, set `NANO_DEBUG` to `0` in [`components/camera_dji/include/nano_debug.h`](components/camera_dji/include/nano_debug.h) and rebuild.
 
 ### Requirements
 
@@ -283,7 +285,14 @@ Early development. The firmware builds for both targets and the full feature set
 is implemented, and it has been bench-tested on real ESP32-C3 hardware wired to
 a Betaflight FC and a GoPro HERO11 Black — MSP link, OSD rendering, recording
 triggers, the config portal and the settings-based zone presets all working.
-Version 0.4.0 is a **pre-release and may contain bugs**. It reworks the button and the LED
+Version 0.4.1 is a **pre-release and may contain bugs**. It adds an **experimental** driver for
+the DJI Osmo Nano, which has **never been run against a Nano**, with extra logging for bringing it
+up; keeps a larger log through reboots that can be copied or downloaded; stops result messages
+covering text in the portal; and gives a first pairing its full 45 s to be approved. **None of the
+0.4.1 changes has been tried on hardware**, and GoPro and Osmo Action connections have not been
+retested since the shared camera code changed. The portal's web files are 44,891 B gzipped, under
+the 46,000 B budget in the spec.
+Version 0.4.0 (also a pre-release) reworked the button and the LED
 (a tap connects the camera now and wakes a GoPro that is switched off; a 7 s hold strobes the LED
 red as a warning before the 10 s factory reset; the LED tells "no camera paired" and "camera
 asleep" apart from "ready"; the identify blink is gone), fixes the RecLink board's portal settings
@@ -293,8 +302,7 @@ result toast, tidies the Remote ID, OSD and Cam control tabs, calls the aircraft
 the release images `RecLink-<board>-<version>.bin`. **Not checked on hardware:** all of the above
 (the build is bench-untested), plus what 0.3.4 left open: `%pn`, `%bi` and `CAM ASLEEP` on real
 goggles, other GoPro models, waking an asleep GoPro by arming or by the record switch, and the OSD
-editor on a phone. The portal's web files are 43,782 B gzipped, under the 46,000 B budget in the
-spec. Version 0.3.4 (GoPro preset list, simple zones by default, the `%pn` OSD token, reliable zone
+editor on a phone. Version 0.3.4 (GoPro preset list, simple zones by default, the `%pn` OSD token, reliable zone
 pushes on a HERO12, a GoPro you switch off left asleep, *Wake at power-up* on the Binding tab,
 autosave, the drag-and-drop OSD editor; bench-tested on a HERO12 Black), 0.3.3 and 0.3.2 were
 pre-releases as well. Several protocol

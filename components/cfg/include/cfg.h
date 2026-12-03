@@ -92,7 +92,7 @@ enum { RID_DUTY_LOW = 0, RID_DUTY_NORMAL = 1, RID_DUTY_HIGH = 2 };
 
 // One stored camera bond.
 typedef struct __attribute__((packed)) {
-    char     brand[6];       // "gopro" | "dji"; "" = empty slot
+    char     brand[6];       // "gopro" | "dji" | "nano" (DJI Osmo Nano); "" = empty slot
     uint8_t  addr[6];
     char     name[32];
     uint32_t dji_device_id;
@@ -128,7 +128,7 @@ typedef struct __attribute__((packed)) {
     // scan should prefer. Mirrors one entry of cams[] (below). `bonded` == "an
     // active camera is set". Kept at this offset so v1 blobs stay CRC-valid.
     struct {
-        char     brand[6];        // "gopro" | "dji" | ""
+        char     brand[6];        // "gopro" | "dji" | "nano" | ""
         uint8_t  bonded;
         uint8_t  addr[6];
         char     name[32];

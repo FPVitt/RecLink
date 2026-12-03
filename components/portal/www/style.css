@@ -172,9 +172,9 @@ body.dirty #fs{color:var(--warn)}
 body.dirty #fs::before{background:var(--warn)}
 body.dirty #fs::after{content:"Unsaved changes"}
 body:not(.dirty) #save{opacity:.6}
-#msg{position:absolute;left:12px;right:12px;bottom:calc(100% + 8px);max-width:636px;margin:0 auto;padding:9px 12px;
-  background:#232a35;border:1px solid var(--line);border-left:3px solid var(--mut);border-radius:8px;
-  font-size:14px;box-shadow:0 4px 14px #0008}
+#msg{position:absolute;left:12px;bottom:calc(100% + 8px);max-width:calc(100% - 24px);padding:9px 12px;
+  background:#232a35f2;border:1px solid var(--line);border-left:3px solid var(--mut);border-radius:8px;
+  font-size:14px;box-shadow:0 4px 14px #0008;pointer-events:none}
 #msg:empty{display:none}
 #msg.ok{border-left-color:var(--acc)}#msg.bad{border-left-color:var(--dng)}
 

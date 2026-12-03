@@ -60,7 +60,7 @@ static int s_dsc_idx;       // characteristic whose descriptors are being discov
 // to touch the ring, never across the GATT call itself.
 // ---------------------------------------------------------------------------
 #define WRQ_DEPTH     16
-#define WRQ_DATA_MAX  72     // GoPro packets are <= 20 B; DUML frames <= ~64 B
+#define WRQ_DATA_MAX  80     // GoPro packets are <= 20 B; DUML frames <= 75 B (Nano identity reply)
 #define WRQ_STALL_MS  3000   // a request outstanding this long = something is wrong
 
 typedef struct {
@@ -349,6 +349,15 @@ esp_err_t ble_central_discover_all(void)
     s_chr_n = 0;
     int rc = ble_gattc_disc_all_chrs(s_conn, 1, 0xffff, on_chr, NULL);
     return rc == 0 ? ESP_OK : ESP_FAIL;
+}
+
+bool ble_central_chr_info(int i, ble_uuid_any_t *uuid, uint16_t *val_handle, uint8_t *props)
+{
+    if (i < 0 || i >= s_chr_n) { return false; }
+    ble_uuid_copy(uuid, &s_chrs[i].uuid.u);
+    *val_handle = s_chrs[i].val_handle;
+    *props = s_chrs[i].props;
+    return true;
 }
 
 uint16_t ble_central_val_handle(const ble_uuid_t *u)

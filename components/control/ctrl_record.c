@@ -15,7 +15,7 @@ static const char *TAG = "ctrl.rec";
 static uint32_t verify_ms(const cfg_t *cfg)
 {
     uint32_t v = cfg->record.verify_timeout_ms;
-    if (strcmp(cfg->camera.brand, "dji") == 0 && v < 3000) { v = 3000; }
+    if ((strcmp(cfg->camera.brand, "dji") == 0 || strcmp(cfg->camera.brand, "nano") == 0) && v < 3000) { v = 3000; }
     return v;
 }
 

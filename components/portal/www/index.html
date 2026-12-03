@@ -232,6 +232,7 @@
         </div>
       </fieldset>
       <p class="muted" id="dji-zone-note" hidden>Each zone applies its DJI mode value. Apply switches the connected camera now.</p>
+      <p class="muted" id="nano-zone-note" hidden>Mode ID: 0 slow-mo, 1 video, 2 timelapse, 5 photo, 10 hyperlapse, 40 SuperNight. Apply switches the camera now.</p>
       <p class="muted" id="gp-simple-note" hidden>Each zone switches the camera to one of its own presets: pick it from the list, or select it on the camera and press Capture. Apply switches the connected camera now.</p>
     </fieldset>
     <details class="adv adv-only">
@@ -507,10 +508,13 @@
     <div class="row"><button type="button" id="otago" class="danger">Upload &amp; flash</button></div>
   </fieldset>
 
-  <div class="adv-only">
-    <h3>Log</h3>
-    <pre id="log" class="mono"></pre>
+  <h3>Log</h3>
+  <p class="muted">The last events the bridge noted, kept through a reboot or a crash. Send it with a bug report.</p>
+  <div class="row">
+    <button type="button" class="ghost" id="logcopy">Copy</button>
+    <button type="button" class="ghost" id="logdl">Download</button>
   </div>
+  <pre id="log" class="mono"></pre>
 </section>
 </main>
 

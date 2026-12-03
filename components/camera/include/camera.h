@@ -34,6 +34,7 @@ typedef struct {
     void (*on_ack)(cam_op_t op, bool ok);      // record/preset verify
     void (*on_paired)(const uint8_t addr[6], const char *name, uint32_t dji_id);
     void (*on_camera_off)(void);               // the camera reports it is asleep / switched off while its BLE link is still up
+    void (*on_link_fault)(const char *why);     // the driver gives up on this link: drop it and reconnect
 } camera_cbs_t;
 
 // GATT characteristics a brand needs. cam_task owns the generic BLE sequence
@@ -50,7 +51,14 @@ typedef struct {
 // can resolve handles and run its initial protocol sync (GoPro get-all /
 // DUML handshake). `disconnect` -> link_down.
 typedef struct {
-    const char *name;                          // "gopro" / "dji"
+    const char *name;                          // "gopro" / "dji" / "nano"
+
+    // Optional, for a driver that is picked automatically while pairing under another brand (the
+    // Osmo Nano is found by "Pair DJI" and speaks its own protocol): that brand's name.
+    const char *pair_as;
+    bool     no_connect_security;              // cam_task does not initiate BLE security at connect
+    bool     keyless_ok;                       // a bond without a stored BLE key is not a lost bond
+    uint32_t sync_timeout_ms;                  // reconnect budget from CONNECTED to READY; 0 = default
 
     bool (*adv_match)(const ble_adv_t *adv);
     // Optional: the camera's power state as its advert reports it. 1 = awake, 0 = asleep (still
@@ -73,6 +81,12 @@ typedef struct {
     void      (*tick_fast)(void);                // optional: every cam_task pass (<= 100 ms) while READY
     esp_err_t (*refresh)(void);                 // re-pull all state (optional)
 
+    // Optional: every cam_task pass while SYNCING, after link_up (age = ms since SYNCING began).
+    void (*sync_tick)(uint32_t age_ms);
+    // Optional: BLE encryption came up (ok) or failed on this link. Return true to keep the link:
+    // cam_task then does not treat a failure as a lost bond.
+    bool (*on_security)(bool ok, int status);
+
     // GATT notification fan-in (cam_task routes every notify here).
     void (*on_notify)(uint16_t attr_handle, const uint8_t *data, uint16_t len);
 } camera_driver_t;
@@ -81,6 +95,10 @@ typedef struct {
 void camera_register(const camera_driver_t *drv);
 const camera_driver_t *camera_by_name(const char *name);
 const camera_driver_t *camera_match_adv(const ble_adv_t *adv);
+// While pairing under `base`: the driver that claims this advert as a special case of it, else base.
+const camera_driver_t *camera_refine(const camera_driver_t *base, const ble_adv_t *adv);
+// While pairing under `base`: is this advert for base or for one of its special cases?
+bool camera_pair_match(const camera_driver_t *base, const ble_adv_t *adv);
 
 // Drivers install their cbs pointer at register time via this getter.
 const camera_cbs_t *camera_cbs(void);

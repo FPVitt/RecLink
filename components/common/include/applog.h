@@ -1,4 +1,6 @@
-// applog.h -- 4 KB line ring buffer mirrored from the ESP log (spec 12.6).
+// applog.h -- 6 KB line ring buffer mirrored from the ESP log (spec 12.6), kept in RTC memory
+// so it survives watchdog / panic / brown-out / software resets (a boot marker line is added
+// each boot; a power-on reset starts it empty).
 // Exposed to the portal via GET /api/logs. Lock-free single-writer friendly:
 // writes happen from many tasks so a spinlock guards the append.
 #pragma once
@@ -6,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APPLOG_RING_BYTES 4096
+#define APPLOG_RING_BYTES 6144
 
 // Install as the esp_log vprintf hook. Call once, early in app_main.
 void applog_init(void);

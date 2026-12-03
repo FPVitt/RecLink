@@ -58,14 +58,18 @@ void cfg_snapshot(cfg_t *dst)
 // --------------------------------------------------------------------------
 #define CLAMP(x, lo, hi) do { if ((x) < (lo)) (x) = (lo); else if ((x) > (hi)) (x) = (hi); } while (0)
 
+static bool brand_known(const char *b)
+{
+    return strcmp(b, "gopro") == 0 || strcmp(b, "dji") == 0 || strcmp(b, "nano") == 0;
+}
+
 esp_err_t cfg_validate(cfg_t *c, char *err, size_t errlen)
 {
     if (err && errlen) { err[0] = '\0'; }
 
     if (c->camera.brand[0] &&
-        strcmp(c->camera.brand, "gopro") != 0 &&
-        strcmp(c->camera.brand, "dji") != 0) {
-        if (err) { snprintf(err, errlen, "camera.brand must be gopro|dji"); }
+        !brand_known(c->camera.brand)) {
+        if (err) { snprintf(err, errlen, "camera.brand must be gopro|dji|nano"); }
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -186,8 +190,7 @@ esp_err_t cfg_validate(cfg_t *c, char *err, size_t errlen)
         cam_bond_t *b = &c->cams[i];
         b->brand[sizeof(b->brand) - 1] = '\0';
         b->name[sizeof(b->name) - 1]   = '\0';
-        if (b->brand[0] &&
-            strcmp(b->brand, "gopro") != 0 && strcmp(b->brand, "dji") != 0) {
+        if (b->brand[0] && !brand_known(b->brand)) {
             memset(b, 0, sizeof(*b));
             c->cam_poll_ds[i] = 0;
         }

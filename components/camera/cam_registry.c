@@ -27,6 +27,20 @@ const camera_driver_t *camera_by_name(const char *name)
     return NULL;
 }
 
+const camera_driver_t *camera_refine(const camera_driver_t *base, const ble_adv_t *adv)
+{
+    for (int i = 0; base && i < s_n; i++) {
+        const camera_driver_t *d = s_drv[i];
+        if (d->pair_as && strcmp(d->pair_as, base->name) == 0 && d->adv_match && d->adv_match(adv)) { return d; }
+    }
+    return base;
+}
+
+bool camera_pair_match(const camera_driver_t *base, const ble_adv_t *adv)
+{
+    return base && ((base->adv_match && base->adv_match(adv)) || camera_refine(base, adv) != base);
+}
+
 const camera_driver_t *camera_match_adv(const ble_adv_t *adv)
 {
     for (int i = 0; i < s_n; i++) {

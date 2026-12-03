@@ -57,6 +57,7 @@ void app_main(void)
     ble_central_set_tx_power(cfg_get()->ble_tx_power);
     vTaskDelay(pdMS_TO_TICKS(100));         // let the host sync
     camera_register(gopro_driver());
+    camera_register(dji_nano_driver());   // before dji_driver(): its matcher accepts any "Osmo" advert
     camera_register(dji_driver());
     if (cam_reconcile_bonds(erase_orphan)) { bridge_flag_set(FLAG_REPAIR_NEEDED); }
 

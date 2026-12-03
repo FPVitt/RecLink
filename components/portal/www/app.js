@@ -4,15 +4,17 @@ if (location.search) { try { history.replaceState({}, '', location.pathname); } 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 let msgT = 0;
-const msg = t => {   // result toast above the bar: red for a failure, green for a save, gone after 9 s
+const msg = t => {   // result popup above the bar (clicks pass through it): red for a failure, green for a save, gone after 4 s (8 s for a failure)
   const m = $('#msg'); m.textContent = t;
-  m.className = /\b(not|no|fail\w*|could|busy|must|full|choose|enable|has not)\b/i.test(t) ? 'bad' : /saved|applied|forgotten/i.test(t) ? 'ok' : '';
-  clearTimeout(msgT); msgT = setTimeout(() => { m.textContent = ''; }, 9000);
+  const bad = /\b(not|no|fail\w*|could|busy|must|full|choose|enable|has not)\b/i.test(t);
+  m.className = bad ? 'bad' : /saved|applied|forgotten/i.test(t) ? 'ok' : '';
+  clearTimeout(msgT); msgT = setTimeout(() => { m.textContent = ''; }, bad ? 8000 : 4000);
 };
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
 // ---- tabs ----
 function showTab(name) {
+  const cur = $('.tab.on'); if (cur && cur.id !== name) scrollTo(0, 0);   // a new tab starts at the top
   $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === name));
   $$('.tab').forEach(x => x.classList.toggle('on', x.id === name));
   if (name === 'rid') ridNearPoll();
@@ -373,8 +375,9 @@ const PGRP = [['Recording', 'st et rt wr'], ['Camera', 'bt bi sd sg cm md pn cr'
 // Tokens only one brand can fill (GoPro settings); none is DJI-only.
 const GOPRO_ONLY = new Set(['pn', 'ar', 'ln', 'pr', 'bd', 'ix', 'in', 'sh', 'wb', 'co', 'sa', 'ev', 'pt']);
 const DJI_ONLY = new Set();
-const tokOk = t => cfgBrand === 'dji' ? !GOPRO_ONLY.has(t) : cfgBrand === 'gopro' ? !DJI_ONLY.has(t) : true;
-const tokWhy = () => cfgBrand === 'dji' ? 'GoPro only' : 'DJI only';
+const isDji = b => b === 'dji' || b === 'nano';     // the Osmo Nano is a DJI with its own protocol
+const tokOk = t => isDji(cfgBrand) ? !GOPRO_ONLY.has(t) : cfgBrand === 'gopro' ? !DJI_ONLY.has(t) : true;
+const tokWhy = () => isDji(cfgBrand) ? 'GoPro only' : 'DJI only';
 
 let model = [[], [], [], []];
 let focusLine = 0;
@@ -577,6 +580,7 @@ const camShort = m => { m = m || ''; let x;
   if ((x = /^HERO(\d{1,3})/.exec(m))) return 'GP' + x[1] + (/Mini/.test(m) ? 'M' : '');
   if ((x = /^Osmo Action (\d{1,2})/.exec(m))) return 'A' + x[1] + (/Pro/.test(m) ? 'P' : '');
   if (/^Osmo 360/.test(m)) return 'O360';
+  if (/^Osmo Nano/.test(m)) return 'NANO';
   return /^Osmo/.test(m) ? 'DJI' : ''; };
 // Protune tokens: cam_state key + sample value
 const PROT = {ix: ['iso_max', '1600'], in: ['iso_min', '100'], sh: ['shutter', '1/60'], wb: ['wb', '5500K'],
@@ -1075,7 +1079,7 @@ function camselUi() {
   $('#camsel-n').textContent = lock ? ''
     : !viewIsActive() ? 'Not connected: applies when it connects. Zone camera settings need it connected.'
     : camStored ? '' : 'No saved settings yet: starts as a copy of these.';
-  $('#syncnow').disabled = !viewIsActive();
+  $('#syncnow').disabled = !viewIsActive() || cfgBrand === 'nano';
 }
 $('#nocam-go').onclick = () => showTab('camera');
 $('#camsel-s').onchange = e => {
@@ -1133,7 +1137,7 @@ function applyGates() {
   setBarEnabled('preset', pOn);
   gpGate();
 
-  const isGP = cfgBrand === 'gopro', isDJI = cfgBrand === 'dji';
+  const isGP = cfgBrand === 'gopro', isDJI = isDji(cfgBrand), isNano = cfgBrand === 'nano';
   const gpSimple = isGP && getField('preset.gp_mode') === 1;      // GoPro "simple" zones switch the camera's own preset by id
   const idZones = isDJI || gpSimple;                     // zones that are just an id (DJI mode / GoPro preset), no settings builder
   $('#gp-mode-row').hidden = !isGP;
@@ -1143,12 +1147,13 @@ function applyGates() {
   $$('#zone-ids .zcap').forEach(e => { e.hidden = !gpSimple; });
   zselRender();
   zwrap.hidden = !idZones;
-  $('#dji-zone-note').hidden = !isDJI;
+  $('#dji-zone-note').hidden = !isDJI || isNano;
+  $('#nano-zone-note').hidden = !isNano;
   $('#gp-simple-note').hidden = !gpSimple;
   $('#hilight-card').hidden = isDJI;                     // a DJI has no highlight tag
   gate($('#lbl-check'),  isGP  || !cfgBrand, 'GoPro only');
-  gate($('#lbl-resync'), isDJI || !cfgBrand, 'DJI only');
-  const gp = !!isDJI;
+  gate($('#lbl-resync'), (isDJI && !isNano) || !cfgBrand, isNano ? 'not supported on the Osmo Nano' : 'DJI only');
+  const gp = isDJI && !isNano;
   $$('[name^="gps_push."]').forEach(i => i.disabled = !gp);
   if (gateBrand !== cfgBrand) {                          // OSD tokens the other brand cannot fill: grayed out, flagged where already used
     gateBrand = cfgBrand;
@@ -1268,6 +1273,7 @@ const pairSteps = () => pairBrand === 'dji'
   ? '<li>Switch the <b>Osmo</b> on and wake its screen. Keep it within a metre of the RecLink.</li>'
   + '<li>Close the DJI app on any phone: the camera takes one connection.</li>'
   + '<li>Press <b>Scan now</b>, tap your camera in the list, then <b>confirm the request on the camera&rsquo;s screen</b>.</li>'
+  + '<li><b>Osmo Nano</b> (experimental): put it in its Vision Dock and approve the request there.</li>'
   : '<li>On the camera: swipe down &rarr; <b>Preferences</b> &rarr; <b>Connections</b>.</li>'
   + '<li><b>Connect Device</b> &rarr; <b>The Remote</b>.</li>'
   + '<li>When the camera shows it&rsquo;s pairing, press <b>Scan now</b>.</li>';
@@ -1348,7 +1354,7 @@ async function camTest() {
 $('#camtest').onclick = $('#rectest').onclick = camTest;
 
 // ---- Binding tab: paired-camera list ----
-const brandTag = b => b === 'gopro' ? 'GoPro' : b === 'dji' ? 'DJI' : (b || 'Camera');
+const brandTag = b => b === 'gopro' ? 'GoPro' : isDji(b) ? 'DJI' : (b || 'Camera');
 const camLabel = c => c.name || (brandTag(c.brand) + ' ' + (c.addr || '').slice(-8));
 const setText = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
 
@@ -1430,7 +1436,7 @@ function renderCams(c) {
       r.innerHTML = '<div class="camtop-wrap"><div class="caminfo"><div class="camtop">'
         + '<b class="camname"></b><span class="tag"></span></div>'
         + '<div class="cammeta mono"></div>'
-        + '<label class="camwake" title="When RecLink powers up, switch this GoPro on if it is asleep. One camera at a time; switched off later, it stays off until a recording starts.">'
+        + '<label class="camwake" title="When RecLink powers up, switch this camera on if it is asleep. One camera at a time; switched off later, it stays off until a recording starts.">'
         + '<input type="checkbox" class="wakechk">Wake at power-up</label></div>'
         + '<div class="camright"><span class="badge"></span>'
         + '<button type="button" class="ghost rename">Rename</button>'
@@ -1461,7 +1467,8 @@ function renderCams(c) {
     setText(badge, txt);
     if (badge.className !== cls) badge.className = cls;
     // Telemetry poll: GoPro only (DJI pushes status on its own schedule).
-    r.querySelector('.camadv.adv-only').hidden = r.querySelector('.camwake').hidden = cam.brand !== 'gopro';
+    r.querySelector('.camadv.adv-only').hidden = cam.brand !== 'gopro';
+    r.querySelector('.camwake').hidden = cam.brand !== 'gopro' && cam.brand !== 'nano';     // both advertise "asleep"
     r.querySelector('.wakechk').checked = !!cam.wake;
     const ps = r.querySelector('.pollsel');
     if (document.activeElement !== ps && cam.poll_ds) ps.value = cam.poll_ds;
@@ -1637,7 +1644,7 @@ async function poll() {
         $('#pair-msg').textContent = 'Could not pair with ' + pairPicked + '. Try again.';
       } else {
         $('#pair-msg').textContent = pairBrand === 'dji' && link === 'SYNCING'
-          ? 'Look at ' + pairPicked + ' and confirm the pairing request on its screen…'
+          ? 'Look at ' + pairPicked + ' and confirm the pairing request on its screen (Osmo Nano: on the Vision Dock)…'
           : 'Pairing with ' + pairPicked + '… (' + (link ? link.toLowerCase() : 'connecting') + ')';
       }
     }
@@ -1645,7 +1652,7 @@ async function poll() {
 
   // verdict banner + fact tiles
   const ready = !!(c && c.link === 'READY'), isRec = !!(cs && cs.recording === 'true');
-  const camNm = paired ? (c.name || c.brand.toUpperCase()) : '';
+  const camNm = paired ? (c.name || brandTag(c.brand)) : '';
   const sleepers = ((c && c.cameras) || []).filter(x => x.asleep).map(camLabel).join(', ');   // which camera is switched off
   const iss = [];                                                  // [text, 'bad'|'warn', acknowledgeable]
   if (!fcUp) iss.push(['No FC link', 'warn']);
@@ -1690,7 +1697,7 @@ async function poll() {
   const asleep = paired && !ready && !!c.asleep;                  // switched off, still advertising (GoPro)
   const scan = paired && c.link === 'SCAN' && !asleep;            // hunting: no brand or model yet
   tile('cam', asleep ? 'Asleep' : scan ? 'Scanning' : paired ? camNm : 'None', ready ? 'ok' : paired ? (c.link === 'LOST' && !asleep ? 'bad' : 'warn') : '',
-       asleep ? (sleepers ? sleepers + ' \u00b7 ' : '') + 'switched off' : scan ? '' : paired ? c.brand.toUpperCase() + ' \u00b7 ' + (ready ? 'connected \u00b7 ' + c.rssi + ' dBm' : c.link.toLowerCase())
+       asleep ? (sleepers ? sleepers + ' \u00b7 ' : '') + 'switched off' : scan ? '' : paired ? brandTag(c.brand).toUpperCase() + ' \u00b7 ' + (ready ? 'connected \u00b7 ' + c.rssi + ' dBm' : c.link.toLowerCase())
               : 'Pair one on the Binding tab');
   { const sg = $('#sig'); sg.hidden = !ready; const rs = c ? c.rssi : 0; sg.className = 'sig s' + (rs > -60 ? 4 : rs > -70 ? 3 : rs > -80 ? 2 : 1); }
   $('#c-cam').hidden = !paired;
@@ -1817,7 +1824,7 @@ async function poll() {
     $('#clocklive').textContent =
       'FC UTC : ' + (m && m.fc_utc ? new Date(m.fc_utc*1000).toISOString() : '—') + '\n' +
       'Camera : ' + (s.clock.readable ? (s.clock.cam_utc ? new Date(s.clock.cam_utc*1000).toISOString() : '?')
-                                      : 'n/a (DJI is write-only)') + '\n' +
+                                      : cfgBrand === 'nano' ? 'n/a (not supported on the Osmo Nano)' : 'n/a (DJI is write-only)') + '\n' +
       'Delta  : ' + s.clock.delta_s + ' s\n' +
       'Last   : ' + (ls ? ls.age_s + ' s ago · ' + ls.result : 'never');
   }
@@ -1827,8 +1834,42 @@ async function poll() {
 }
 
 async function pollLog() {
-  try { $('#log').textContent = await fetch('/api/logs').then(r => r.text()); } catch (e) {}
+  try {
+    const t = await fetch('/api/logs').then(r => r.text()), e = $('#log');
+    if (e.textContent === t) return;                     // keep a selection, and the scroll position
+    const end = !e.textContent || e.scrollTop + e.clientHeight >= e.scrollHeight - 24;
+    e.textContent = t;
+    if (end) e.scrollTop = e.scrollHeight;               // follow the newest line
+  } catch (e) {}
 }
+// The log plus a header with the state a bug report needs (no camera addresses, no passwords).
+function logReport() {
+  const s = lastStatus || {}, c = s.camera || {}, m = s.msp || {}, b = s.ble || {}, r = s.record || {}, v = x => x == null ? '-' : x;
+  return ['RecLink log',
+    'Firmware: ' + v(s.fw) + (s.reclink_board ? ' (RecLink board)' : s.led_rgb ? ' (RGB LED board)' : ' (prototype board)'),
+    'Uptime: ' + v(s.uptime_s) + ' s',
+    'Flags: ' + ((s.flags || []).join(',') || 'none') + ' | Errors: ' + ((s.errors || []).join(' ') || 'none'),
+    'FC: ' + (m.connected ? 'MSP ' + v(m.api) + ' ' + v(m.variant) + (m.armed ? ' ARMED' : ' disarmed') : 'no link'),
+    'Camera: ' + v(c.brand) + ' ' + v(c.name) + ', ' + v(c.link) + ', ' + v(c.rssi) + ' dBm',
+    'BLE: ' + v(b.link) + ', age ' + v(b.state_age_s) + ' s, scan ' + v(b.scan) + ', drops ' + v(b.notify_drops) + ', bonds ' + v(b.cfg_bonds) + '/' + v(b.stack_bonds) + (b.repair_needed ? ', repair needed' : ''),
+    'Record: mode ' + v(r.mode) + ', desired ' + v(r.desired) + ', phase ' + v(r.phase),
+    'Browser: ' + navigator.userAgent,
+    'Saved: ' + new Date().toISOString(), '', ''].join('\n') + $('#log').textContent;
+}
+$('#logcopy').onclick = () => {
+  const t = logReport(), ta = document.createElement('textarea');   // the clipboard API needs https; this works on plain http
+  ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta);
+  ta.select(); ta.setSelectionRange(0, t.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove(); msg(ok ? 'log copied' : 'could not copy: use Download');
+};
+$('#logdl').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([logReport()], { type: 'text/plain' }));
+  a.download = 'reclink-log-' + new Date().toISOString().slice(0, 16).replace(/\D/g, '') + '.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000); msg('log file ready: see your downloads');
+};
 
 // ============ Remote ID tab ============
 // Distance inputs show ft when imperial; metres live in dataset.m.
@@ -2062,5 +2103,5 @@ function ridIgnoreAdd(id) {
 loadConfig().catch(() => msg('could not load config — is the bridge up?'));
 poll(); setInterval(poll, 1500);
 setInterval(() => {
-  if (document.body.classList.contains('adv') && $('#system').classList.contains('on')) pollLog();
+  if ($('#system').classList.contains('on')) pollLog();
 }, 3000);

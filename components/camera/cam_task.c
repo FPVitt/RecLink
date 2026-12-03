@@ -79,6 +79,9 @@ static volatile bool s_nb_wake_pending;     // a wake item is already in s_iq
 // ---- driver + link bookkeeping --------------------------------------
 static const camera_driver_t *s_drv;
 static bool     s_first_pair;
+static bool     s_pair_wait;       // a first pairing is still waiting for READY (a person approves on the camera)
+static bool     s_linked_up;       // the driver's link_up() ran on this attempt: sync_tick() may run
+static const char *s_fault_why;    // driver asked for a relink (on_link_fault)
 static uint8_t  s_target_addr[6];
 static uint8_t  s_target_addr_type;
 static int      s_backoff_idx;
@@ -194,6 +197,7 @@ static bool        s_pair_discover;      // in SCAN: list, don't connect
 static bool        s_pair_target_set;    // s_target_addr is a user-chosen camera
 static uint32_t    s_discover_until;     // stop the discovery scan at this uptime
 static cam_found_t s_found[FOUND_MAX];
+static const camera_driver_t *s_found_drv[FOUND_MAX];   // special-case driver seen for that entry, or NULL
 static int         s_found_n;
 static SemaphoreHandle_t s_found_mux;
 static StaticSemaphore_t s_found_mux_buf;
@@ -209,7 +213,8 @@ static int adv_power(int bi, const camera_driver_t *d, const ble_adv_t *a)
     if (aw >= 0) {
         // Bench evidence for the advert bit (VERIFY GOPRO-ADV-AWAKE): log every change with the raw byte.
         if (s_adv_awake[bi] != aw) {
-            ESP_LOGI(TAG, "bond %d advert: %s (status byte mfg[3]=0x%02x)", bi, aw ? "awake" : "asleep", a->mfg[3]);
+            ESP_LOGI(TAG, "bond %d advert: %s (mfg %u B, mfg[3]=0x%02x mfg[11]=0x%02x)", bi, aw ? "awake" : "asleep",
+                     a->mfg_len, a->mfg[3], a->mfg_len > 11 ? a->mfg[11] : 0);
         }
         s_adv_awake[bi] = (int8_t)aw; s_adv_awake_ms[bi] = now_ms(); return aw;
     }
@@ -271,6 +276,8 @@ static void set_link(cam_link_state_t st)
 {
     if (s_cs.link == st) { return; }
     s_cs.link = st;
+    if (st != CAM_LINK_SYNCING) { s_linked_up = false; }
+    if (st == CAM_LINK_READY || st == CAM_LINK_LOST || st == CAM_LINK_SCAN) { s_pair_wait = false; s_fault_why = NULL; }
     if (st != CAM_LINK_SCAN && st != CAM_LINK_LOST) { s_cs.asleep = false; }
     // s_hunt_active (spec 8.8.3): adverts reach s_iq only while the camera is in SCAN.
     ble_central_forward_adverts(st == CAM_LINK_SCAN);
@@ -362,8 +369,10 @@ static void cb_camera_off(void)
     if (s_cs.link != CAM_LINK_READY || s_off_pending) { return; }
     s_off_pending = true;
 }
+static void cb_link_fault(const char *why) { s_fault_why = why; }   // acted on at the end of the pass
 static const camera_cbs_t k_cbs = {
     .on_camera_off = cb_camera_off,
+    .on_link_fault = cb_link_fault,
     .on_link_state = cb_link_state,
     .on_state_dirty = cb_state_dirty,
     .on_ack = cb_ack,
@@ -494,9 +503,12 @@ int cam_found_list(cam_found_t *out, int max)
 // cam_task ctx: add/refresh a discovered advert (best RSSI wins).
 static void found_add(const ble_adv_t *a)
 {
+    const camera_driver_t *sp = camera_refine(s_drv, a);
+    if (sp == s_drv) { sp = NULL; }
     xSemaphoreTake(s_found_mux, portMAX_DELAY);
     for (int i = 0; i < s_found_n; i++) {
         if (memcmp(s_found[i].addr, a->addr, 6) == 0) {
+            if (sp) { s_found_drv[i] = sp; }
             if (a->rssi > s_found[i].rssi) { s_found[i].rssi = a->rssi; }
             if (a->name[0]) { strlcpy(s_found[i].name, a->name, sizeof(s_found[i].name)); }
             xSemaphoreGive(s_found_mux);
@@ -504,6 +516,7 @@ static void found_add(const ble_adv_t *a)
         }
     }
     if (s_found_n < FOUND_MAX) {
+        s_found_drv[s_found_n] = sp;
         cam_found_t *f = &s_found[s_found_n++];
         memcpy(f->addr, a->addr, 6);
         f->addr_type = a->addr_type;
@@ -578,7 +591,14 @@ bool cam_reconcile_bonds(bool erase_orphan_bond)
     }
     int cams  = cfg_cam_count();
     int bonds = ble_central_bond_count();
-    if (cams > 0 && bonds == 0) {
+    int need_key = 0;
+    for (int i = 0; i < CAM_MAX_BONDS; i++) {
+        cam_bond_t b;
+        if (!cfg_cam_at(i, &b, NULL)) { continue; }
+        const camera_driver_t *d = camera_by_name(b.brand);
+        if (!d || !d->keyless_ok) { need_key++; }
+    }
+    if (need_key > 0 && bonds == 0) {
         applog_note("cfg has %d camera(s) but no BLE bond -> REPAIR_NEEDED", cams);
         return true;                          // caller sets flag; cam stays IDLE-ish
     }
@@ -811,17 +831,35 @@ static void handle_ble_evt(int ev, int status)
     // (both drain from s_iq). Everything past CONNECTED needs the driver.
     if (!s_drv && ev != BLE_EVT_DISCONNECTED) { return; }
 
+    // A driver that handles encryption itself (Osmo Nano): a failure does not cost the link. The
+    // immediate HCI 0x3E drop is not an encryption result and takes the common path below.
+    if (s_drv && s_drv->on_security && (s_cs.link == CAM_LINK_SYNCING || s_cs.link == CAM_LINK_READY) &&
+        (ev == BLE_EVT_ENC_DONE || ev == BLE_EVT_ENC_FAIL ||
+         (ev == BLE_EVT_ENC_TRANSIENT && status != BLESTAT_HCI_BASE + 0x3E))) {
+        bool ok = ev == BLE_EVT_ENC_DONE;
+        if (ok) { s_bond_fails = 0; }
+        if (s_drv->on_security(ok, status)) {
+            // A key failure means the camera lost its side: drop ours so the next link pairs afresh.
+            if (ev == BLE_EVT_ENC_FAIL && !s_first_pair && !s_pair_wait && !flight_may_be_airborne()) {
+                ble_central_forget_bond_any(s_target_addr);
+                applog_note("cam: dropped the stored BLE key for this camera");
+            }
+            return;
+        }
+    }
+
     switch (ev) {
     case BLE_EVT_CONNECTED:
-        if (s_cs.link == CAM_LINK_CONNECTING && s_drv && strcmp(s_drv->name, "dji") == 0) {
+        if (s_cs.link == CAM_LINK_CONNECTING && s_drv &&
+            (strcmp(s_drv->name, "dji") == 0 || s_drv->no_connect_security)) {
             // A DJI never gets security initiated by us, on a first pairing or on a reconnect. It pairs
             // at application level and starts BLE encryption itself when it wants it. Initiating it as
             // well collided with the camera's own request on a first pairing (Action 6: no prompt, no
             // answer, bench 2026-11-22). On a reconnect the camera starts encryption when it wants it.
             // The working debug tool never initiates either.
-            ESP_LOGI(TAG, "connected (DJI: not initiating security)");
+            ESP_LOGI(TAG, "connected (%s: not initiating security)", s_drv->name);
             set_link(CAM_LINK_SYNCING);
-            s_dji_disc_wait = !s_first_pair;
+            s_dji_disc_wait = !s_first_pair && strcmp(s_drv->name, "dji") == 0;
             if (!s_first_pair && rid_scan_wanted()) { apply_scan(); }
             ble_central_discover_all();
         } else if (s_cs.link == CAM_LINK_CONNECTING) {
@@ -930,8 +968,10 @@ static void handle_ble_evt(int ev, int status)
                 else { ESP_LOGW(TAG, "sub char %d not found", i); }
             }
         }
+        bool pairing = s_first_pair;
         esp_err_t r = s_drv->link_up ? s_drv->link_up(s_first_pair) : ESP_OK;
         if (r != ESP_OK) { go_lost("driver link_up failed", false); break; }
+        if (s_cs.link == CAM_LINK_SYNCING) { s_linked_up = true; s_pair_wait = pairing; }
         // Driver must call CB->on_link_state(CAM_LINK_READY) once its protocol
         // sync completes (GoPro get-all returns / DUML handshake acks). The
         // CONNECT_TIMEOUT_MS guard covers a driver that never gets there.
@@ -1033,15 +1073,15 @@ static void cam_task(void *arg)
                              it.adv.mfg_len > 1 ? it.adv.mfg[1] : 0);
                 }
                 if (s_pair_discover) {
-                    if (s_drv->adv_match && s_drv->adv_match(&it.adv)) { found_add(&it.adv); }
+                    if (camera_pair_match(s_drv, &it.adv)) { found_add(&it.adv); }
                     break;                       // never connect while listing
                 }
 
                 if (s_first_pair && !s_pair_target_set) {
                     // Brand-match pairing (DJI): connect to the first match.
-                    if (s_drv->adv_match && s_drv->adv_match(&it.adv)) {
+                    if (camera_pair_match(s_drv, &it.adv)) {
                         ESP_LOGI(TAG, "match: %s '%s' -> connecting", s_drv->name, it.adv.name);
-                        connect_now(it.adv.addr, it.adv.addr_type, it.adv.name, s_drv);
+                        connect_now(it.adv.addr, it.adv.addr_type, it.adv.name, camera_refine(s_drv, &it.adv));
                     }
                     break;
                 }
@@ -1049,7 +1089,7 @@ static void cam_task(void *arg)
                     // User picked a specific camera in the discovery list.
                     if (memcmp(it.adv.addr, s_target_addr, 6) == 0) {
                         ESP_LOGI(TAG, "pair target '%s' -> connecting", it.adv.name);
-                        connect_now(it.adv.addr, it.adv.addr_type, it.adv.name, s_drv);
+                        connect_now(it.adv.addr, it.adv.addr_type, it.adv.name, camera_refine(s_drv, &it.adv));
                     }
                     break;
                 }
@@ -1107,6 +1147,7 @@ static void cam_task(void *arg)
                 }
                 if (d) {
                     if (ble_central_connected()) { ble_central_disconnect(); }
+                    if (s_drv && s_drv->link_down) { s_drv->link_down(); }
                     s_drv = d;
                     s_first_pair = true;
                     s_backoff_idx = 0;
@@ -1127,6 +1168,7 @@ static void cam_task(void *arg)
                             if (memcmp(s_found[i].addr, it.pair.addr, 6) == 0) {
                                 s_target_addr_type = s_found[i].addr_type;
                                 strlcpy(s_cs.name, s_found[i].name, sizeof(s_cs.name));   // name as listed to the user
+                                if (s_found_drv[i]) { s_drv = s_found_drv[i]; }
                                 break;
                             }
                         }
@@ -1172,6 +1214,7 @@ static void cam_task(void *arg)
 
                 if (hit_active || s_bond_n == 0) {
                     if (!forget_all) { ble_central_disconnect(); }
+                    if (s_drv && s_drv->link_down) { s_drv->link_down(); }
                     invalidate_cam_values();
                     if (s_bond_n > 0) {
                         s_drv = camera_by_name(s_bonds[0].brand);
@@ -1312,13 +1355,27 @@ static void cam_task(void *arg)
         }
 
         // ---- connect / sync timeout -----------------------------
+        uint32_t budget = (s_first_pair || s_pair_wait) ? FIRST_PAIR_TIMEOUT_MS
+                          : (s_cs.link == CAM_LINK_SYNCING && s_drv && s_drv->sync_timeout_ms) ? s_drv->sync_timeout_ms
+                          : CONNECT_TIMEOUT_MS;
+        if (s_cs.link == CAM_LINK_SYNCING && s_linked_up && s_drv && s_drv->sync_tick) {
+            s_drv->sync_tick(now_ms() - s_state_since_ms);
+            now = now_ms();                       // the driver may have gone READY (state_since moved)
+        }
         if ((s_cs.link == CAM_LINK_CONNECTING || s_cs.link == CAM_LINK_SYNCING) &&
-            (int32_t)(now - s_state_since_ms) > (s_first_pair ? FIRST_PAIR_TIMEOUT_MS : CONNECT_TIMEOUT_MS)) {
+            (int32_t)(now - s_state_since_ms) > (int32_t)budget) {
             ESP_LOGW(TAG, "connect/sync timeout -> rescan");
             pen_set_target();
             ble_central_disconnect();
             if (s_drv && s_drv->link_down) { s_drv->link_down(); }   // its late DISCONNECTED is ignored in SCAN
             begin_scan();
+        }
+
+        // ---- the driver gave up on this link ----
+        if (s_fault_why) {
+            const char *why = s_fault_why;
+            s_fault_why = NULL;
+            if (s_cs.link == CAM_LINK_READY) { go_lost(why, false); }
         }
 
         // ---- camera switched off (DJI power_mode 3) -> drop the link now ----
