@@ -198,6 +198,8 @@ static esp_err_t h_status(httpd_req_t *r)
     cJSON_AddStringToObject(c, "addr", maddr);
     cJSON_AddNumberToObject(c, "rssi", cam.rssi);
     cJSON_AddBoolToObject(c, "bonded", cfg->camera.bonded);
+    uint16_t pc = cam_pair_code();           // DJI first pairing: the code the camera is showing
+    if (pc) { char pcs[8]; snprintf(pcs, sizeof(pcs), "%04u", pc); cJSON_AddStringToObject(c, "pair_code", pcs); }
     cJSON_AddNumberToObject(c, "last_rx_ms", (double)(now_ms() - cam.last_rx_ms));
 
     // All bonded cameras (spec 7.1). `active` = the one we connect to / just

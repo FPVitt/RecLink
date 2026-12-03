@@ -115,11 +115,6 @@ int osd_format_line_rp(char *out, size_t out_cap, const char *tmpl,
             if (!field_on(cfg, OSD_TOK_ET) || !cam->rec_elapsed_s.valid) { continue; }
             mmss(tmp, sizeof(tmp), cam->rec_elapsed_s.v);
             len = app(out, out_cap, len, tmp);
-        } else if (TOK2('r','t')) {                // remaining
-            p++;
-            if (!field_on(cfg, OSD_TOK_RT) || !cam->rec_remaining_s.valid) { continue; }
-            remain_str(tmp, sizeof(tmp), cam->rec_remaining_s.v);
-            len = app(out, out_cap, len, tmp);
         } else if (TOK2('b','t')) {                // battery %
             p++;
             if (!field_on(cfg, OSD_TOK_BT) || !cam->battery_pct.valid) { continue; }
@@ -166,7 +161,7 @@ int osd_format_line_rp(char *out, size_t out_cap, const char *tmpl,
             p++;
             if (!field_on(cfg, OSD_TOK_LN) || !cam->lens.valid) { continue; }
             len = app(out, out_cap, len, cam->lens.v);
-        } else if (TOK2('s','d')) {                // SD remaining
+        } else if (TOK2('s','d')) {                // recording time left on the card
             p++;
             if (!field_on(cfg, OSD_TOK_SD)) { continue; }
             if (cam->sd_missing) { len = app(out, out_cap, len, "NO SD"); }

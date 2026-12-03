@@ -21,6 +21,7 @@
 #include "dji_enums.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cfg.h"
@@ -225,6 +226,7 @@ static void send_pairing(void)
             PEND_PAIR, "pair", false);
     s_pair_ms = now_ms();
     if (!s_ready) { s_phase = PH_PAIR; }
+    if (s_first_pair && !s_ready && CB->on_pair_code) { CB->on_pair_code((uint16_t)atoi(code)); }
     applog_note("nano: pairing sent, code %s%s", code, s_first_pair ? " (approve it on the camera / Vision Dock)" : "");
 }
 

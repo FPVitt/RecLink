@@ -307,7 +307,8 @@ typedef struct __attribute__((packed)) {
 
 // Pure helpers (cfg_profile.c, host-tested). extract: head fields -> profile (sealed, with CRC).
 // apply: profile -> head fields; false (and *c untouched) if the profile does not validate.
-// Remove the retired OSD tokens (%bb %cn %gs %gf %fb %sp) from the four saved lines, in place.
+// Remove the retired OSD tokens (%bb %cn %gs %gf %fb %sp) from the four saved lines, in place,
+// and turn the retired %rt into %sd, which shows the same time left.
 void cfg_osd_retire_tokens(cfg_t *c);
 
 void cfg_profile_extract(const cfg_t *c, cfg_profile_t *p);
@@ -348,8 +349,9 @@ enum {
     // bar, %cn craft name, %gs GPS sats, %gf GPS fix, %fb FC battery, %sp speed) keep their bit as
     // OSD_TOK_RETIRED_*: not offered, not formatted, and stripped from saved lines by
     // cfg_osd_retire_tokens(). OSD_TOK_CM reuses the %bb bit and OSD_TOK_PN the %cn bit, so a saved all-on
-    // mask already has them on.
-    OSD_TOK_ST = 0, OSD_TOK_ET, OSD_TOK_RT, OSD_TOK_BT,
+    // mask already has them on. %rt (time left) was retired in 0.4.2: it said the same as %sd, which a
+    // saved line now gets instead.
+    OSD_TOK_ST = 0, OSD_TOK_ET, OSD_TOK_RETIRED_RT, OSD_TOK_BT,
     OSD_TOK_CM,          // %cm  camera model, short ("GP11", "A6")  -- was %bb (bit 4)
     OSD_TOK_RS, OSD_TOK_FP, OSD_TOK_LN, OSD_TOK_SD, OSD_TOK_MD,
     OSD_TOK_PN,          // %pn  GoPro: current preset name ("POV", "Custom 2") -- was %cn (bit 10)

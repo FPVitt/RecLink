@@ -35,6 +35,7 @@ typedef struct {
     void (*on_paired)(const uint8_t addr[6], const char *name, uint32_t dji_id);
     void (*on_camera_off)(void);               // the camera reports it is asleep / switched off while its BLE link is still up
     void (*on_link_fault)(const char *why);     // the driver gives up on this link: drop it and reconnect
+    void (*on_pair_code)(uint16_t code);        // a first pairing: the 4-digit code the camera shows on its screen
 } camera_cbs_t;
 
 // GATT characteristics a brand needs. cam_task owns the generic BLE sequence
@@ -117,6 +118,9 @@ esp_err_t cam_pair_begin(const char *brand);   // start discovery (scan, list, d
 esp_err_t cam_pair_select(const char *brand, const uint8_t addr[6]);  // bond to a discovered camera
 esp_err_t cam_forget(void);                    // delete ALL bonds + cfg + go IDLE
 esp_err_t cam_forget_one(const uint8_t addr[6]);  // delete one bond; keep the rest
+
+// The code of the first pairing now waiting to be approved on the camera, 0 if there is none.
+uint16_t  cam_pair_code(void);
 
 // Discovered-camera list (populated while cam_pair_begin discovery is running).
 typedef struct { uint8_t addr[6]; uint8_t addr_type; int8_t rssi; char name[20]; } cam_found_t;

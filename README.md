@@ -30,7 +30,7 @@ PIDs, or navigation.
 - **Camera telemetry → Betaflight OSD.** Recording state, elapsed / remaining
   time, camera battery, SD card free space (minutes *and* GB), resolution, frame
   rate, colour profile, shooting mode, Protune settings (ISO min/max, shutter, white balance,
-  colour, sharpness, EV, on/off), the GoPro preset name, link status, camera model — 27 tokens
+  colour, sharpness, EV, on/off), the GoPro preset name, link status, camera model — 26 tokens
   across 4 freely editable 16-character lines, arranged by drag and drop in the portal.
 - **Remote ID receiver (new in 0.3.0, off by default).** Hears other aircraft's
   Open Drone ID broadcasts — Bluetooth always, Wi-Fi only while armed — and puts
@@ -220,8 +220,8 @@ While the aircraft is disarmed, RecLink hosts an open Wi-Fi network
   aircraft heard right now, and run a 10 s reception test that lists them
   (ID, range, bearing, above/below).
 - **Binding** — pair, list and forget cameras; a guided pairing flow for GoPro (with a
-  GoPro Labs QR shortcut) and for DJI (pick the camera from a list, confirm the
-  request on its screen); *Wake at power-up* on a GoPro's entry.
+  GoPro Labs QR shortcut) and for DJI (pick the camera from a list, check the code
+  shown against the camera's and confirm the request on its screen); *Wake at power-up* on a GoPro's entry.
 - **Network** — Wi-Fi credentials, MSP baud rate and TX/RX swap, Wi-Fi/BLE
   transmit power.
 - **System** — LED brightness, advanced-mode toggle, OTA firmware upload,
@@ -285,13 +285,16 @@ Early development. The firmware builds for both targets and the full feature set
 is implemented, and it has been bench-tested on real ESP32-C3 hardware wired to
 a Betaflight FC and a GoPro HERO11 Black — MSP link, OSD rendering, recording
 triggers, the config portal and the settings-based zone presets all working.
-Version 0.4.1 is a **pre-release and may contain bugs**. It adds an **experimental** driver for
+Version 0.4.2 is a **pre-release and may contain bugs**. The DJI pairing popup shows the 4-digit
+code the camera displays, and the `%rt` OSD token is gone: it said the same as `%sd` (*time left* in
+the portal), which saved layouts get instead. **None of the 0.4.2 changes has been tried on
+hardware.** The portal's web files are 45,033 B gzipped, under the 46,000 B budget in the spec.
+Version 0.4.1 (also a pre-release) added an **experimental** driver for
 the DJI Osmo Nano, which has **never been run against a Nano**, with extra logging for bringing it
 up; keeps a larger log through reboots that can be copied or downloaded; stops result messages
 covering text in the portal; and gives a first pairing its full 45 s to be approved. **None of the
 0.4.1 changes has been tried on hardware**, and GoPro and Osmo Action connections have not been
-retested since the shared camera code changed. The portal's web files are 44,891 B gzipped, under
-the 46,000 B budget in the spec.
+retested since the shared camera code changed.
 Version 0.4.0 (also a pre-release) reworked the button and the LED
 (a tap connects the camera now and wakes a GoPro that is switched off; a 7 s hold strobes the LED
 red as a warning before the 10 s factory reset; the LED tells "no camera paired" and "camera

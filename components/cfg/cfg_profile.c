@@ -38,9 +38,13 @@ void cfg_osd_retire_tokens(cfg_t *c)
     for (int i = 0; i < 4; i++) {
         char *l = c->osd.line[i];
         l[sizeof(c->osd.line[i]) - 1] = '\0';
+        char *at;
         for (size_t t = 0; t < sizeof(k_gone) / sizeof(k_gone[0]); t++) {
-            char *at;
             while ((at = strstr(l, k_gone[t])) != NULL) { memmove(at, at + 3, strlen(at + 3) + 1); }
+        }
+        while ((at = strstr(l, "%rt")) != NULL) {             // same length: replaced in place
+            memcpy(at, "%sd", 3);
+            if (c->osd.fields_mask & (1u << OSD_TOK_RETIRED_RT)) { c->osd.fields_mask |= 1u << OSD_TOK_SD; }
         }
     }
 }

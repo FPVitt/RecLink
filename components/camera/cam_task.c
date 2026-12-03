@@ -80,6 +80,7 @@ static volatile bool s_nb_wake_pending;     // a wake item is already in s_iq
 static const camera_driver_t *s_drv;
 static bool     s_first_pair;
 static bool     s_pair_wait;       // a first pairing is still waiting for READY (a person approves on the camera)
+static volatile uint16_t s_pair_code;   // shown by the camera while it waits; read by the portal task
 static bool     s_linked_up;       // the driver's link_up() ran on this attempt: sync_tick() may run
 static const char *s_fault_why;    // driver asked for a relink (on_link_fault)
 static uint8_t  s_target_addr[6];
@@ -276,7 +277,7 @@ static void set_link(cam_link_state_t st)
 {
     if (s_cs.link == st) { return; }
     s_cs.link = st;
-    if (st != CAM_LINK_SYNCING) { s_linked_up = false; }
+    if (st != CAM_LINK_SYNCING) { s_linked_up = false; s_pair_code = 0; }
     if (st == CAM_LINK_READY || st == CAM_LINK_LOST || st == CAM_LINK_SCAN) { s_pair_wait = false; s_fault_why = NULL; }
     if (st != CAM_LINK_SCAN && st != CAM_LINK_LOST) { s_cs.asleep = false; }
     // s_hunt_active (spec 8.8.3): adverts reach s_iq only while the camera is in SCAN.
@@ -370,9 +371,11 @@ static void cb_camera_off(void)
     s_off_pending = true;
 }
 static void cb_link_fault(const char *why) { s_fault_why = why; }   // acted on at the end of the pass
+static void cb_pair_code(uint16_t code)     { s_pair_code = code; }
 static const camera_cbs_t k_cbs = {
     .on_camera_off = cb_camera_off,
     .on_link_fault = cb_link_fault,
+    .on_pair_code = cb_pair_code,
     .on_link_state = cb_link_state,
     .on_state_dirty = cb_state_dirty,
     .on_ack = cb_ack,
@@ -491,6 +494,8 @@ esp_err_t cam_pair_select(const char *brand, const uint8_t addr[6])
     memcpy(it.pair.addr, addr, 6);
     return xQueueSend(s_iq, &it, pdMS_TO_TICKS(100)) == pdTRUE ? ESP_OK : ESP_FAIL;
 }
+uint16_t cam_pair_code(void) { return s_pair_code; }
+
 int cam_found_list(cam_found_t *out, int max)
 {
     if (!s_found_mux || !(s_pair_discover || s_pair_target_set)) { return 0; }

@@ -121,6 +121,13 @@ static void test_retired_tokens(void)
     CHECK(strcmp(c.osd.line[1], "%bt ") == 0);
     CHECK(strcmp(c.osd.line[2], "  %bi %cm") == 0);
     CHECK(strcmp(c.osd.line[3], "SD %sd ") == 0);
+    // %rt said the same as %sd: a saved line keeps showing the time, under the one token left
+    cfg_t r; cfg_load_defaults(&r);
+    strlcpy(r.osd.line[0], "%rt %sg%rt", sizeof r.osd.line[0]);
+    r.osd.fields_mask &= ~(1u << OSD_TOK_SD);
+    CHECK_EQ(cfg_validate(&r, err, sizeof err), ESP_OK);
+    CHECK(strcmp(r.osd.line[0], "%sd %sg%sd") == 0);
+    CHECK(r.osd.fields_mask & (1u << OSD_TOK_SD));
     cfg_t d; cfg_load_defaults(&d);
     strlcpy(d.osd.line[0], "%bb%st", sizeof d.osd.line[0]);
     cfg_profile_t p; cfg_profile_extract(&d, &p);

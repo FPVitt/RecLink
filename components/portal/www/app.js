@@ -363,14 +363,14 @@ $$('.auxdetect').forEach(btn => {
 
 // ==== OSD tab: drag-and-drop line editor + live preview ====
 const TOKLIST = [
-  ['st','REC state'],['et','elapsed'],['rt','time left'],['bt','batt %'],['bi','batt icon'],['cm','cam model'],
+  ['st','REC state'],['et','elapsed'],['bt','batt %'],['bi','batt icon'],['cm','cam model'],
   ['rs','resolution'],['fp','fps'],['ar','aspect'],['ln','lens'],['pr','profile'],['bd','bit depth'],
-  ['sd','SD left'],['sg','SD GB left'],['md','mode'],['pn','preset'],['cr','cam RSSI'],
+  ['sd','time left'],['sg','SD free GB'],['md','mode'],['pn','preset'],['cr','cam RSSI'],
   ['wr','warning'],['rp','Remote ID warning'],
   ['ix','ISO max'],['in','ISO min'],['sh','shutter'],['wb','white bal'],['co','colour'],['sa','sharpness'],['ev','EV comp'],['pt','Protune']
 ];
 const TOKS = {}; TOKLIST.forEach(t => TOKS[t[0]] = t[1]);
-const PGRP = [['Recording', 'st et rt wr'], ['Camera', 'bt bi sd sg cm md pn cr'], ['Video', 'rs fp ar ln pr bd'],
+const PGRP = [['Recording', 'st et sd wr'], ['Camera', 'bt bi sg cm md pn cr'], ['Video', 'rs fp ar ln pr bd'],
   ['Protune (GoPro)', 'ix in sh wb co sa ev pt'], ['Remote ID', 'rp']];
 // Tokens only one brand can fill (GoPro settings); none is DJI-only.
 const GOPRO_ONLY = new Set(['pn', 'ar', 'ln', 'pr', 'bd', 'ix', 'in', 'sh', 'wb', 'co', 'sa', 'ev', 'pt']);
@@ -590,7 +590,6 @@ function tokVal(pair, d) {
     case 'st': if (!d.link) return ''; if (d.pre_record) return 'PRE';
       if (d.recording === 'true') return 'REC'; if (d.recording === 'false') return 'IDLE'; return '';
     case 'et': return d.rec_elapsed.valid ? mmss(d.rec_elapsed.v) : '';
-    case 'rt': return d.rec_remaining.valid ? remainStr(d.rec_remaining.v) : '';
     case 'bt': return d.battery.valid ? d.battery.v + '%' : '';
     case 'bi':
       // BF battery glyph 0x90..0x96 (osd_format.c), drawn from U+E090..E096
@@ -1288,6 +1287,7 @@ function startPair(brand) {
   $('#pair-qr').hidden = pairBrand === 'dji';
   pairPhase = '';
   pairPicked = '';
+  showPairCode('');
   $('#pair-msg').textContent = '';
   $('#pair-list').textContent = '';
   $('#pair-ask').hidden = false;
@@ -1307,6 +1307,11 @@ $$('[data-pair]').forEach(b => b.onclick = () => {
   }
 });
 function pairClose() { $('#pair').hidden = true; pairPhase = ''; }
+// the code a DJI shows on its screen while it waits to be approved
+function showPairCode(code) {
+  const w = $('#pair-code'); if (!w) return;
+  w.hidden = !code; $('#pair-code b').textContent = code || '';
+}
 $('#pair-cancel').onclick = pairClose;
 $('#pair').onclick = e => { if (e.target.id === 'pair') pairClose(); };
 async function pairGo() {
@@ -1323,6 +1328,7 @@ function pairPick(addr, name) {
   pairPicked = name || addr;
   pairPhase = 'bonding';
   pairStart = Date.now();
+  showPairCode('');
   $('#pair-list').textContent = '';
   $('#pair-msg').textContent = 'Pairing with ' + pairPicked + '…';
   post('/api/camera/pair', {brand: pairBrand, addr});
@@ -1641,10 +1647,14 @@ async function poll() {
         setTimeout(() => { $('#pair').hidden = true; }, 2600);
       } else if (Date.now() - pairStart > 60000) {
         pairPhase = '';
+        showPairCode('');
         $('#pair-msg').textContent = 'Could not pair with ' + pairPicked + '. Try again.';
       } else {
+        const code = (c && c.pair_code) || '';
+        showPairCode(code);
         $('#pair-msg').textContent = pairBrand === 'dji' && link === 'SYNCING'
-          ? 'Look at ' + pairPicked + ' and confirm the pairing request on its screen (Osmo Nano: on the Vision Dock)…'
+          ? (code ? 'Confirm on ' + pairPicked + ' if it shows this code' : 'Look at ' + pairPicked + ' and confirm the pairing request on its screen')
+            + ' (Osmo Nano: on the Vision Dock)' + (code ? '.' : '…')
           : 'Pairing with ' + pairPicked + '… (' + (link ? link.toLowerCase() : 'connecting') + ')';
       }
     }

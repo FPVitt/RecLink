@@ -152,6 +152,7 @@ static void send_connect_request(void)
     p[i++] = (uint8_t)code; p[i++] = (uint8_t)(code >> 8);
     i += 4;                                      // reserved[4]
     tx(DJI_CMD_WAIT_RESULT, CS_COMMON, ID_CONNECT, p, sizeof(p));
+    if (code && CB->on_pair_code) { CB->on_pair_code(code); }   // the portal shows it beside the camera's
     applog_note("dji connect req id=%08lx verify=%d code=%u", (unsigned long)s_device_id, s_first_pair, code);
 }
 
