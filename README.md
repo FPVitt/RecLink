@@ -149,10 +149,10 @@ idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkc
 ```
 
 For the **SpeedyBee F7 V3** flight controller, RecLink can run on the ESP32-S3 already on the board.
-It needs a one-time solder mod (three wires: two to a free UART and one on GPIO0) and replaces SpeedyBee's wireless
+It needs a one-time solder mod (three wires, on the board's BOOT, RX and TX pads) and replaces SpeedyBee's wireless
 firmware: see [the mod instructions](https://fpvitt.github.io/RecLink/flash/speedybee-f7v3.html), then
 flash it from the [web installer](https://fpvitt.github.io/RecLink/flash/#fc), which goes through
-Betaflight's serial passthrough. MSP is on UART0 (GPIO43/44), the green LED (GPIO37) shows the
+Betaflight's serial passthrough. MSP is on UART0 (the TX and RX pads, GPIO43/44), the green LED (GPIO37) shows the
 status and the orange LED (GPIO4) lights while the flight controller is connected. GPIO5 switches the
 board's USB port and is held low so Betaflight keeps it. **Not yet flight tested.**
 
@@ -170,7 +170,7 @@ erases the settings and camera pairings, and reboots. Both are refused while arm
 evaluated at boot (GPIO9 is the ROM download-mode strap). On the SuperMini, S3 and F7 V3, with *Open the
 portal* set to *Only after holding the button*, a 3 s hold opens or closes the portal.
 
-**SpeedyBee F7 V3.** The button is the GPIO0 wire from the mod: touch it to GND while the board is
+**SpeedyBee F7 V3.** The button is the BOOT wire from the mod: touch it to GND while the board is
 running. The patterns below show on the green LED, and the orange LED is on while the flight
 controller is connected.
 
