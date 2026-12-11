@@ -90,7 +90,8 @@ While the Nano driver is being brought up it writes **extended logs** (System ta
 
 - **Betaflight ≥ 2025.12.0 / MSP API ≥ 1.47** — the custom OSD message support
   ([betaflight #14097](https://github.com/betaflight/betaflight/pull/14097)).
-- An ESP32-**C3** (production) or ESP32-**S3** (development) board.
+- An ESP32-**C3** (production) or ESP32-**S3** (development) board, or a SpeedyBee F7 V3 flight
+  controller modified to run RecLink on its built-in ESP32-S3.
 - A free UART on the flight controller.
 
 ---
@@ -119,8 +120,8 @@ config migration and heading logic) has host unit tests that need no ESP-IDF:
 make -C test/host        # builds with AddressSanitizer + UBSan and runs everything
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs them and builds all four board profiles (RecLink board,
-SuperMini, generic ESP32-S3, S3-Zero) on ESP-IDF v5.4.1. `dependencies.lock` is committed, so builds of
+GitHub Actions (`.github/workflows/ci.yml`) runs them and builds all five board profiles (RecLink board,
+SuperMini, generic ESP32-S3, S3-Zero, SpeedyBee F7 V3) on ESP-IDF v5.4.1. `dependencies.lock` is committed, so builds of
 the same commit resolve the same components.
 
 ### Boards
@@ -142,6 +143,19 @@ UART1, FC TX to GPIO4 and FC RX from GPIO5):
 ```sh
 idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-s3zero" \
        -B build_s3zero set-target esp32s3 build
+```
+
+For the **SpeedyBee F7 V3** flight controller, RecLink can run on the ESP32-S3 already on the board.
+It needs a one-time solder mod (four wires, to UART3 and GPIO0) and replaces SpeedyBee's wireless
+firmware: see [the mod instructions](https://fpvitt.github.io/RecLink/flash/speedybee-f7v3.html), then
+flash it from the [web installer](https://fpvitt.github.io/RecLink/flash/#fc), which goes through
+Betaflight's serial passthrough. MSP is on UART0 (GPIO43/44), the green LED (GPIO5) shows the status
+and the orange LED (GPIO2) lights while the flight controller is connected. **Not yet tested on
+hardware.**
+
+```sh
+idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-f7v3" \
+       -B build_f7v3 set-target esp32s3 build
 ```
 
 ### The button and the LED
@@ -285,7 +299,13 @@ Early development. The firmware builds for both targets and the full feature set
 is implemented, and it has been bench-tested on real ESP32-C3 hardware wired to
 a Betaflight FC and a GoPro HERO11 Black — MSP link, OSD rendering, recording
 triggers, the config portal and the settings-based zone presets all working.
-Version 0.4.2 is a **pre-release and may contain bugs**. The DJI pairing popup shows the 4-digit
+Version 0.5.0 is a **pre-release and may contain bugs**. It adds the **SpeedyBee F7 V3** board
+(RecLink on the flight controller's built-in ESP32-S3), which **has not been tested on hardware**.
+The flight controller is now shown as connected only once its armed state has been read, so an
+unconnected RX wire no longer looks like a flight controller; and a DJI camera that paired without a
+Bluetooth key reconnects after a restart instead of asking to be paired again (both checked on a
+SuperMini, the second with an Osmo Action 6).
+Version 0.4.2 (also a pre-release): the DJI pairing popup shows the 4-digit
 code the camera displays, and the `%rt` OSD token is gone: it said the same as `%sd` (*time left* in
 the portal), which saved layouts get instead. **None of the 0.4.2 changes has been tried on
 hardware.** The portal's web files are 45,033 B gzipped, under the 46,000 B budget in the spec.

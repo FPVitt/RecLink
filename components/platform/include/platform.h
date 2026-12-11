@@ -32,6 +32,7 @@ void platform_init(void);
 void led_service(void);                 // called from housekeeping @ 5 Hz+
 void led_request(led_pattern_t p);      // set the "base" pattern
 void led_override(led_pattern_t p, uint32_t ms);   // show p for ms, over the base pattern
+void led2_set(bool on);                  // optional second LED; does nothing on a board without one
 
 // Button ----------------------------------------------------------------
 typedef enum {

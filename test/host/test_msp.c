@@ -190,6 +190,56 @@ static void test_parse_attitude_mag_gps_rx(void)
     CHECK_EQ(s.gps_rx_ms, 12345); CHECK_EQ(s.gps.fix, 3); CHECK_EQ(s.gps.sats, 9);
 }
 
+// '<' frames are requests: RecLink's own TX heard back on a floating or shorted RX. They must
+// neither count as the flight controller nor be parsed.
+static void test_own_requests_ignored(void)
+{
+    fc_state_t s; memset(&s, 0, sizeof s);
+    msp_parse_ctx_t ctx; msp_parse_ctx_init(&ctx, 6);
+    uint8_t boxids[1] = { 0 };
+    msp_frame_t f = resp(MSP_BOXIDS, boxids, 1); msp_parse_frame(&f, &s, &ctx);
+    uint8_t out[16];
+    size_t n = msp_encode(out, sizeof out, MSP_BOXIDS, NULL, 0);
+    msp_rx_t rx; msp_rx_reset(&rx);
+    msp_frame_t fr; bool crc = false; int got = 0;
+    for (size_t i = 0; i < n; i++) { if (msp_rx_byte(&rx, out[i], &fr, &crc)) { got++; } }
+    CHECK_EQ(got, 1); CHECK_EQ(fr.dir, '<');                 // a well-formed frame ...
+    CHECK(!msp_frame_from_fc(&fr));                          // ... that is not from the FC
+    CHECK(!msp_parse_frame(&fr, &s, &ctx));
+    CHECK_EQ(s.arm_bit_index, 0); CHECK(ctx.boxids_ok);      // the resolved arm bit survives
+    fr.dir = '>'; CHECK(msp_frame_from_fc(&fr));
+    fr.dir = '!'; CHECK(msp_frame_from_fc(&fr));
+}
+
+// "Connected" means the arm state was decoded recently, not merely that bytes arrive.
+static void test_link_eval(void)
+{
+    fc_state_t s; memset(&s, 0, sizeof s);
+    msp_parse_ctx_t ctx; msp_parse_ctx_init(&ctx, 6);
+    bool alive, up;
+    msp_link_eval(&s, 100, &alive, &up); CHECK(!alive); CHECK(!up);          // nothing heard yet
+    s.last_rx_ms = 12345;                                                    // some reply, no arm state
+    msp_link_eval(&s, 12345, &alive, &up); CHECK(alive); CHECK(!up);
+    uint8_t status[25] = { 0 };
+    msp_frame_t f = resp(MSP_STATUS, status, 25); msp_parse_frame(&f, &s, &ctx);
+    msp_link_eval(&s, 12345, &alive, &up); CHECK(!up);                       // STATUS before BOXIDS
+    uint8_t boxids[1] = { 0 };
+    f = resp(MSP_BOXIDS, boxids, 1); msp_parse_frame(&f, &s, &ctx);
+    msp_link_eval(&s, 12345, &alive, &up); CHECK(!up);                       // BOXIDS alone is not enough
+    f = resp(MSP_STATUS, status, 12); msp_parse_frame(&f, &s, &ctx);
+    msp_link_eval(&s, 12345, &alive, &up); CHECK(!up);                       // truncated STATUS
+    f = resp(MSP_STATUS, status, 25); msp_parse_frame(&f, &s, &ctx);
+    CHECK_EQ(s.armed_rx_ms, 12345);
+    msp_link_eval(&s, 12345, &alive, &up); CHECK(alive); CHECK(up); CHECK(!s.armed);
+    // arm state goes stale while other replies keep coming: not connected any more
+    s.last_rx_ms = 12345 + FC_LINK_TIMEOUT_MS;
+    msp_link_eval(&s, 12345 + FC_LINK_TIMEOUT_MS, &alive, &up); CHECK(alive); CHECK(!up);
+    // silence
+    s.last_rx_ms = 12345;
+    msp_link_eval(&s, 12345 + FC_LINK_TIMEOUT_MS - 1, &alive, &up); CHECK(alive); CHECK(up);
+    msp_link_eval(&s, 12345 + FC_LINK_TIMEOUT_MS, &alive, &up); CHECK(!alive); CHECK(!up);
+}
+
 int main(void)
 {
     RUN(test_encode_known_frames);
@@ -202,5 +252,7 @@ int main(void)
     RUN(test_parse_status_lengths);
     RUN(test_parse_variant_rc_and_errors);
     RUN(test_parse_attitude_mag_gps_rx);
+    RUN(test_own_requests_ignored);
+    RUN(test_link_eval);
     TEST_MAIN_END();
 }

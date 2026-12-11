@@ -188,6 +188,8 @@ static void msp_task(void *arg)
     int tx_pin = swap ? RX_GPIO : TX_GPIO;
     int rx_pin = swap ? TX_GPIO : RX_GPIO;
     ESP_ERROR_CHECK(uart_set_pin(UART_PORT, tx_pin, rx_pin, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+    // Hold an unconnected RX at the UART idle level instead of letting it float next to TX.
+    (void)gpio_pullup_en((gpio_num_t)rx_pin);
     // Max drive strength on TX: some harnesses put a series resistor (board
     // protection, level shifting) between the ESP and the FC's RX pin, which
     // combined with any load on the FC side can sag/slow the edge enough for
@@ -235,11 +237,13 @@ static void msp_task(void *arg)
             msp_frame_t fr;
             bool bad = false;
             if (msp_rx_byte(&rx, rxb[i], &fr, &bad)) {
+                if (!msp_frame_from_fc(&fr)) { continue; }     // our own request, echoed back
                 st.last_rx_ms = now;
                 if (msp_parse_frame(&fr, &st, &pctx)) { /* changed */ }
                 if (st.osd_supported && !st.osd_first_ms) { st.osd_first_ms = now; }
                 if (fr.dir == '>') {
-                    msp_sched_mark_responded(fr.func);
+                    // BOXIDS stays pending until it yields BOXARM: without it there is no arm state.
+                    if (fr.func != MSP_BOXIDS || pctx.boxids_ok) { msp_sched_mark_responded(fr.func); }
                     // measured cadence: EMA (1/4) of the response interval, dt
                     // capped so a link outage doesn't skew it.
                     if (fr.func == MSP_RC) {
@@ -266,8 +270,24 @@ static void msp_task(void *arg)
         }
 
         // ---- link health (spec 4.5) --------------------------------
-        bool link_up = (now - st.last_rx_ms) < FC_LINK_TIMEOUT_MS && st.last_rx_ms != 0;
-        if (link_up != st.link_up) {
+        // link_up ("connected") needs a freshly decoded arm state; rx_alive only that the FC talks.
+        bool rx_alive, link_up;
+        msp_link_eval(&st, now_ms(), &rx_alive, &link_up);
+        if (rx_alive != st.rx_alive || link_up != st.link_up) {
+            if (st.rx_alive && !rx_alive) {
+                // The FC went silent. It may come back rebooted with a different mode order:
+                // forget the arm bit and the arm state until BOXIDS + STATUS are decoded again,
+                // so a stale bit index can never be applied to the new session's frames and
+                // nothing treats "armed" as known in the meantime (spec 13.3).
+                msp_sched_rearm_oneshots();     // re-handshake on recovery
+                ready_emitted = false;
+                pctx.arm_bit_index = -1;
+                pctx.boxids_ok = false;
+                st.arm_bit_index = -1;
+                st.armed_valid = false;
+                st.armed_rx_ms = 0;
+            }
+            st.rx_alive = rx_alive;
             st.link_up = link_up;
             if (link_up && !st.link_up_first_ms) { st.link_up_first_ms = now; }
             fc_state_publish(&st);
@@ -276,25 +296,11 @@ static void msp_task(void *arg)
         if (link_up != link_pub) {
             link_pub = link_up;
             emit_event(FC_EV_LINK, link_up ? 1 : 0);
-            if (!link_up) {
-                applog_note("FC link lost");
-                msp_sched_rearm_oneshots();     // re-handshake on recovery
-                ready_emitted = false;
-                // The FC may have rebooted with a different mode order: forget the arm
-                // bit and the arm state until BOXIDS + STATUS are decoded again, so a
-                // stale bit index can never be applied to the new session's frames and
-                // nothing treats "armed" as known in the meantime (spec 13.3).
-                pctx.arm_bit_index = -1;
-                pctx.boxids_ok = false;
-                st.arm_bit_index = -1;
-                st.armed_valid = false;
-                fc_state_publish(&st);
-                published = true;
-            }
+            if (!link_up) { applog_note("FC link lost"); }
         }
 
         // ---- arm edge (spec 4.3, no debounce) --------------------
-        if (pctx.arm_bit_index >= 0 && link_up) {
+        if (link_up) {
             bool raw = st.armed;
             if (!have_armed || raw != armed_pub) {
                 armed_pub = raw;
@@ -315,7 +321,7 @@ static void msp_task(void *arg)
                              (now - st.alt_rx_ms) <= 1000u;
             if (alt_valid != st.alt_valid) { st.alt_valid = alt_valid; fc_state_publish(&st); published = true; }
             hdg_align_in_t hin = {
-                .link_up = link_up, .armed_valid = st.armed_valid, .armed = st.armed,
+                .link_up = rx_alive, .armed_valid = st.armed_valid, .armed = st.armed,
                 .airborne_hint = flight_may_be_airborne(),
                 .fix = st.gps.fix, .sats = st.gps.sats, .spd_cm_s = st.gps.spd_cm_s,
                 .gps_rx_ms = st.gps_rx_ms,

@@ -637,6 +637,10 @@ const camera_driver_t *dji_driver(void)
         .hilight = dji_hilight,
         .tick_1s = dji_tick_1s,
         .on_notify = dji_on_notify,
+        // The camera's approval (the pairing pop-up) is not a BLE bond: a link key exists only if the
+        // camera starts encryption, and the bridge never asks a DJI for it. A DJI without a stored key
+        // is therefore normal and must reconnect after a reboot.
+        .keyless_ok = true,
     };
     return &d;
 }

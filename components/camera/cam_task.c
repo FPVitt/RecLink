@@ -864,7 +864,8 @@ static void handle_ble_evt(int ev, int status)
             // The working debug tool never initiates either.
             ESP_LOGI(TAG, "connected (%s: not initiating security)", s_drv->name);
             set_link(CAM_LINK_SYNCING);
-            s_dji_disc_wait = !s_first_pair && strcmp(s_drv->name, "dji") == 0;
+            s_dji_disc_wait = !s_first_pair && strcmp(s_drv->name, "dji") == 0 &&
+                              ble_central_has_bond(s_target_addr);
             if (!s_first_pair && rid_scan_wanted()) { apply_scan(); }
             ble_central_discover_all();
         } else if (s_cs.link == CAM_LINK_CONNECTING) {
@@ -915,8 +916,10 @@ static void handle_ble_evt(int ev, int status)
         // the camera in the config, and let it pair afresh on the next connect. No user action: the
         // pairing prompt belongs to the application-level request, not to this link key. Never while
         // the aircraft may be airborne (a weak-signal timeout looks the same), and never on a first
-        // pairing. On the ground a wrongly dropped key only costs one automatic re-pair.
-        if (s_drv && strcmp(s_drv->name, "dji") == 0 && !s_first_pair && !flight_may_be_airborne()) {
+        // pairing. On the ground a wrongly dropped key only costs one automatic re-pair. Only when a key
+        // is stored: a DJI without one is normal (the camera did not start encryption).
+        if (s_drv && strcmp(s_drv->name, "dji") == 0 && !s_first_pair && !flight_may_be_airborne() &&
+            ble_central_has_bond(s_target_addr)) {
             ble_central_forget_bond_any(s_target_addr);
             applog_note("cam: DJI silent during encryption -- dropped its link key, will re-pair");
             s_skip_pen = true;

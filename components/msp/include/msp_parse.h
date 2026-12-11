@@ -16,6 +16,14 @@ typedef struct {
 
 void msp_parse_ctx_init(msp_parse_ctx_t *c, uint8_t min_sats);
 
+// A frame that came FROM the flight controller: a reply or an error. '<' is a request --
+// our own TX heard back on an unconnected or shorted RX wire -- and counts for nothing.
+static inline bool msp_frame_from_fc(const msp_frame_t *f) { return f->dir == '>' || f->dir == '!'; }
+
+// Link health (spec 4.5). rx_alive: a frame from the FC within FC_LINK_TIMEOUT_MS.
+// connected: the arm state was decoded within it.
+void msp_link_eval(const fc_state_t *s, uint32_t now, bool *rx_alive, bool *connected);
+
 // Dispatch a response frame into scratch. Returns true if it changed something
 // callers care about (used to decide whether to publish immediately).
 bool msp_parse_frame(const msp_frame_t *f, fc_state_t *scratch, msp_parse_ctx_t *ctx);

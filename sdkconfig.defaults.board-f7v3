@@ -1,0 +1,42 @@
+# Board profile: SpeedyBee F7 V3 flight controller, onboard ESP32-S3 (8 MB flash). Needs a solder
+# mod: see https://fpvitt.github.io/RecLink/flash/speedybee-f7v3.html. Applied on top of the
+# esp32s3 defaults; see README "Boards". Build:
+#   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-f7v3" \
+#          -B build_f7v3 set-target esp32s3 build
+
+# FC MSP link on UART0 (native pins GPIO43 TX / GPIO44 RX), wired to the flight controller's UART3.
+CONFIG_BRIDGE_UART_PORT=0
+CONFIG_BRIDGE_UART_TX_GPIO=43
+CONFIG_BRIDGE_UART_RX_GPIO=44
+
+# GPIO0 (the download-mode strap) doubles as the button. Polled at runtime only, never at boot.
+CONFIG_BRIDGE_BUTTON_GPIO=0
+CONFIG_BRIDGE_BUTTON_ACTIVE_LOW=y
+
+# Status LED: the onboard green LED, a plain active-high GPIO LED. (The WS2812 pins GPIO8/9/17/40
+# drive the external LED strips and are left untouched.) ACTIVE_LOW defaults to y, so it must be
+# switched off explicitly.
+CONFIG_BRIDGE_LED_GPIO=y
+CONFIG_BRIDGE_LED_GPIO_NUM=5
+# CONFIG_BRIDGE_LED_ACTIVE_LOW is not set
+# Second LED: the onboard orange LED, active-high, lit while the flight controller is connected.
+CONFIG_BRIDGE_LED2_GPIO_NUM=2
+
+# Flash is 8 MB (the shared esp32s3 default) but runs in DIO: the stock firmware boots in DIO and
+# QIO is not proven on this board.
+# CONFIG_ESPTOOLPY_FLASHMODE_QIO is not set
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+
+# The ESP's native USB pins (GPIO19/20) go to the STM32's USB through the board's mux. RecLink must
+# stay off them: no console there, and the USB-Serial-JTAG module is switched off. No console at all
+# (UART0 is the MSP link); use the portal's log.
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# CONFIG_USJ_ENABLE_USB_SERIAL_JTAG is not set
+
+# Not the official RecLink board: keep the "Open the portal" option.
+CONFIG_BRIDGE_BOARD_RECLINK=n
+
+# Release image file name: RecLink-f7v3-<version>.bin
+CONFIG_BRIDGE_IMAGE_NAME="f7v3"

@@ -76,3 +76,4 @@ esp_err_t ble_central_forget_bond(const uint8_t addr[6], uint8_t addr_type);
 esp_err_t ble_central_forget_bond_any(const uint8_t addr[6]);  // try public + random
 esp_err_t ble_central_erase_all_bonds(void);
 int       ble_central_bond_count(void);     // stored peer security records
+bool      ble_central_has_bond(const uint8_t addr[6]);   // a link key is stored for this peer

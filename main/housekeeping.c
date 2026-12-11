@@ -223,6 +223,7 @@ static void hk_task(void *arg)
         // --- LED -------------------------------------------------
         led_request(pick_led(&fc, cam_link, cam_rec, cam_asleep));
         led_service();
+        led2_set(fc.link_up);               // boards with a second LED: flight controller connected
 
         // --- button --------------------------------------------
         btn_event_t be = button_poll();
@@ -255,14 +256,15 @@ static void hk_task(void *arg)
         // Arm state must be KNOWN (decoded from MSP_STATUS this link session), not just
         // "link up and armed == false (the zero default)" -- spec 13.3.
         bool trig = always && fc.link_up && fc.armed_valid && !fc.armed;
-        // FC link down: bench case (spec 10.1) -- but never open the AP on a
+        // FC silent: bench case (spec 10.1) -- but never open the AP on a
         // flying aircraft after a mid-flight reboot. Refuse if the FC has
         // reported armed at any point this boot, within the first 5 s, or on a
         // watchdog-recovery boot (spec 13.3 / 12.3).
         // armed_seen starts from the RTC hint (hk_task), so a silent-hang or brown-out
         // reboot in flight also keeps the AP off.
         if (fc.armed) { armed_seen = true; }
-        if (!fc.link_up && always && !armed_seen && now_ms() > 5000 &&
+        // rx_alive, not link_up: an FC that talks but whose arm state is not decoded keeps the AP off.
+        if (!fc.rx_alive && always && !armed_seen && now_ms() > 5000 &&
             !bridge_flag_get(FLAG_WDT_RECOVERED)) {
             trig = true;
         }

@@ -75,4 +75,16 @@ menu "RecLink board"
         depends on BRIDGE_LED_GPIO
         default y
 
+    config BRIDGE_LED2_GPIO_NUM
+        int "Second LED GPIO (-1 = none)"
+        default -1
+        range -1 48
+        help
+            Optional second plain LED, lit while the flight controller is
+            connected. SpeedyBee F7 V3: the onboard orange LED on GPIO2.
+
+    config BRIDGE_LED2_ACTIVE_LOW
+        bool "Second LED is active-low"
+        default n
+
 endmenu

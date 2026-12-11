@@ -36,6 +36,9 @@ jobs:
           - name: s3-zero
             target: esp32s3
             defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-s3zero"
+          - name: f7v3
+            target: esp32s3
+            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-f7v3"
     steps:
       - uses: actions/checkout@v4
       - name: Build ${{ matrix.name }}

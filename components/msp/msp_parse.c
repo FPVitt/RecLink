@@ -49,14 +49,21 @@ static void recompute_gps_good(fc_state_t *s, uint8_t min_sats)
     s->gps_good = good;
 }
 
+void msp_link_eval(const fc_state_t *s, uint32_t now, bool *rx_alive, bool *connected)
+{
+    *rx_alive = s->last_rx_ms != 0 && (now - s->last_rx_ms) < FC_LINK_TIMEOUT_MS;
+    *connected = *rx_alive && s->armed_valid && s->armed_rx_ms != 0 &&
+                 (now - s->armed_rx_ms) < FC_LINK_TIMEOUT_MS;
+}
+
 bool msp_parse_frame(const msp_frame_t *f, fc_state_t *s, msp_parse_ctx_t *ctx)
 {
     bool changed = false;
     const uint8_t *p = f->payload;
     size_t off = 0;
 
-    if (f->dir == '!') {
-        ESP_LOGW(TAG, "FC error resp for func %u", f->func);
+    if (f->dir != '>') {                    // only a reply carries data
+        if (f->dir == '!') { ESP_LOGW(TAG, "FC error resp for func %u", f->func); }
         return false;
     }
 
@@ -116,6 +123,7 @@ bool msp_parse_frame(const msp_frame_t *f, fc_state_t *s, msp_parse_ctx_t *ctx)
         if (ctx->arm_bit_index >= 0) {
             s->armed = (modeflags >> ctx->arm_bit_index) & 1u;
             s->armed_valid = true;
+            s->armed_rx_ms = now_ms();           // what "FC connected" is judged on (spec 4.5)
         }
         // armingDisableFlags: forward walk past the variable-length flight-mode byte count
         // (bc = p[15]; count = p[16+bc]; armingDisableFlags = u32 at 17+bc). Informational only,

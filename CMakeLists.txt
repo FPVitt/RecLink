@@ -6,12 +6,12 @@ cmake_minimum_required(VERSION 3.16)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
 # Firmware version string surfaced in /api/status.fw and the OTA image header.
-set(PROJECT_VER "0.4.2")
+set(PROJECT_VER "0.5.0")
 
 project(fc_cam_bridge)
 
 # Also write the app image under a descriptive name: RecLink-<board>-<version>.bin
-# (board = the RecLink PCB, supermini, s3zero, ...; set by CONFIG_BRIDGE_IMAGE_NAME).
+# (board = the RecLink PCB, supermini, s3zero, f7v3, ...; set by CONFIG_BRIDGE_IMAGE_NAME).
 if(CONFIG_BRIDGE_IMAGE_NAME)
     set(_img_board "${CONFIG_BRIDGE_IMAGE_NAME}")
 else()

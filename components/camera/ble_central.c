@@ -525,6 +525,18 @@ esp_err_t ble_central_erase_all_bonds(void)
     return rc == 0 ? ESP_OK : ESP_FAIL;
 }
 
+bool ble_central_has_bond(const uint8_t addr[6])
+{
+    struct ble_store_key_sec key = {0};
+    struct ble_store_value_sec val;
+    memcpy(key.peer_addr.val, addr, 6);
+    for (uint8_t t = 0; t <= 1; t++) {
+        key.peer_addr.type = t;
+        if (ble_store_read_peer_sec(&key, &val) == 0) { return true; }
+    }
+    return false;
+}
+
 int ble_central_bond_count(void)
 {
     int count = 0;

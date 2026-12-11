@@ -42,6 +42,27 @@ void led_hw_init(void)
     };
     gpio_config(&io);
 #endif
+#if CONFIG_BRIDGE_LED2_GPIO_NUM >= 0
+    gpio_config_t io2 = {
+        .pin_bit_mask = 1ULL << CONFIG_BRIDGE_LED2_GPIO_NUM,
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    gpio_config(&io2);
+    led2_set(false);
+#endif
+}
+
+void led2_set(bool on)
+{
+#if CONFIG_BRIDGE_LED2_GPIO_NUM >= 0
+#if CONFIG_BRIDGE_LED2_ACTIVE_LOW
+    gpio_set_level(CONFIG_BRIDGE_LED2_GPIO_NUM, on ? 0 : 1);
+#else
+    gpio_set_level(CONFIG_BRIDGE_LED2_GPIO_NUM, on ? 1 : 0);
+#endif
+#else
+    (void)on;
+#endif
 }
 
 static void led_write(uint8_t r, uint8_t g, uint8_t b)

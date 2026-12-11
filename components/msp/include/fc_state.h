@@ -8,8 +8,12 @@
 #include "bridge_types.h"
 
 typedef struct {
-    bool     link_up;               // valid MSP RX within FC_LINK_TIMEOUT_MS
-    uint32_t last_rx_ms;
+    bool     link_up;               // CONNECTED: the arm state was decoded from MSP_STATUS within
+                                    // FC_LINK_TIMEOUT_MS (spec 4.5)
+    bool     rx_alive;              // a valid frame FROM the FC (reply or error) within the timeout.
+                                    // NOT "connected": only for the MSP session and safety gates
+    uint32_t last_rx_ms;            // last such frame
+    uint32_t armed_rx_ms;           // last MSP_STATUS that decoded the arm state (0 = none)
 
     // Boot-time diagnostics (portal MSP debug panel): uptime (ms) the first
     // time each became true since THIS boot -- never reset on a later
@@ -23,7 +27,7 @@ typedef struct {
 
     bool     armed;
     bool     armed_valid;           // armed was decoded from MSP_STATUS with the arm bit resolved
-                                    // since the FC link last came up; false = arm state UNKNOWN
+                                    // since the FC last went silent; false = arm state UNKNOWN
     uint32_t arming_disable_flags;
     int8_t   arm_bit_index;         // BOXARM bit in flightModeFlags (from MSP_BOXIDS); -1 = unresolved
 
