@@ -27,6 +27,9 @@ spare UART) and one action camera (Bluetooth LE). It is a **passenger**: it only
 *reads* from the FC and *writes text to the OSD*. It never touches arming, RC,
 PIDs, or navigation.
 
+**Have a SpeedyBee F7 V3?** You need no extra board: solder three wires and RecLink runs on the
+ESP32 already inside the flight controller. [How to do it →](https://fpvitt.github.io/RecLink/flash/speedybee-f7v3.html)
+
 - **Camera telemetry → Betaflight OSD.** Recording state, elapsed / remaining
   time, camera battery, SD card free space (minutes *and* GB), resolution, frame
   rate, colour profile, shooting mode, Protune settings (ISO min/max, shutter, white balance,
@@ -146,7 +149,7 @@ idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkc
 ```
 
 For the **SpeedyBee F7 V3** flight controller, RecLink can run on the ESP32-S3 already on the board.
-It needs a one-time solder mod (four wires, to a free UART and GPIO0) and replaces SpeedyBee's wireless
+It needs a one-time solder mod (three wires: two to a free UART and one on GPIO0) and replaces SpeedyBee's wireless
 firmware: see [the mod instructions](https://fpvitt.github.io/RecLink/flash/speedybee-f7v3.html), then
 flash it from the [web installer](https://fpvitt.github.io/RecLink/flash/#fc), which goes through
 Betaflight's serial passthrough. MSP is on UART0 (GPIO43/44), the green LED (GPIO37) shows the
@@ -164,8 +167,12 @@ idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkc
 off and skips the reconnect wait (the LED flashes white once). Hold it **10 s** for a **factory
 reset**: from 7 s the LED strobes red, which means let go now to cancel; at 10 s it goes solid red,
 erases the settings and camera pairings, and reboots. Both are refused while armed and are never
-evaluated at boot (GPIO9 is the ROM download-mode strap). On the SuperMini and S3, with *Open the
+evaluated at boot (GPIO9 is the ROM download-mode strap). On the SuperMini, S3 and F7 V3, with *Open the
 portal* set to *Only after holding the button*, a 3 s hold opens or closes the portal.
+
+**SpeedyBee F7 V3.** The button is the GPIO0 wire from the mod: touch it to GND while the board is
+running. The patterns below show on the green LED, and the orange LED is on while the flight
+controller is connected.
 
 **RecLink board.** There is no button, only a pad. The portal is always on while disarmed, never
 auto-closes, and its two settings (*Open the portal*, *Portal auto-close*) are not shown. The pad is
