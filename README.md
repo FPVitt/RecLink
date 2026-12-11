@@ -146,12 +146,12 @@ idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkc
 ```
 
 For the **SpeedyBee F7 V3** flight controller, RecLink can run on the ESP32-S3 already on the board.
-It needs a one-time solder mod (four wires, to UART3 and GPIO0) and replaces SpeedyBee's wireless
+It needs a one-time solder mod (four wires, to a free UART and GPIO0) and replaces SpeedyBee's wireless
 firmware: see [the mod instructions](https://fpvitt.github.io/RecLink/flash/speedybee-f7v3.html), then
 flash it from the [web installer](https://fpvitt.github.io/RecLink/flash/#fc), which goes through
-Betaflight's serial passthrough. MSP is on UART0 (GPIO43/44), the green LED (GPIO5) shows the status
-and the orange LED (GPIO2) lights while the flight controller is connected. **Not yet tested on
-hardware.**
+Betaflight's serial passthrough. MSP is on UART0 (GPIO43/44), the green LED (GPIO37) shows the
+status and the orange LED (GPIO4) lights while the flight controller is connected. GPIO5 switches the
+board's USB port and is held low so Betaflight keeps it. **Not yet flight tested.**
 
 ```sh
 idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-f7v3" \
@@ -299,7 +299,12 @@ Early development. The firmware builds for both targets and the full feature set
 is implemented, and it has been bench-tested on real ESP32-C3 hardware wired to
 a Betaflight FC and a GoPro HERO11 Black — MSP link, OSD rendering, recording
 triggers, the config portal and the settings-based zone presets all working.
-Version 0.5.0 is a **pre-release and may contain bugs**. It adds the **SpeedyBee F7 V3** board
+Version 0.5.1 is a **pre-release and may contain bugs**. It fixes the SpeedyBee F7 V3 build, which
+in 0.5.0 blinked its status LED on the pin that switches the USB port, so Betaflight could not
+connect; both LEDs are now on their real pins. On one modded board the USB port, the LEDs, the
+flight controller link and GoPro pairing now work. The GoPro Labs pairing shortcut in the portal now
+says to approve the pairing by pressing record three times on the camera.
+Version 0.5.0 (also a pre-release) adds the **SpeedyBee F7 V3** board
 (RecLink on the flight controller's built-in ESP32-S3), which **has not been tested on hardware**.
 The flight controller is now shown as connected only once its armed state has been read, so an
 unconnected RX wire no longer looks like a flight controller; and a DJI camera that paired without a

@@ -81,10 +81,20 @@ menu "RecLink board"
         range -1 48
         help
             Optional second plain LED, lit while the flight controller is
-            connected. SpeedyBee F7 V3: the onboard orange LED on GPIO2.
+            connected. SpeedyBee F7 V3: the onboard orange LED on GPIO4.
 
     config BRIDGE_LED2_ACTIVE_LOW
         bool "Second LED is active-low"
         default n
+
+    config BRIDGE_USB_SWITCH_GPIO
+        int "GPIO held low so a shared USB port stays on the computer (-1 = none)"
+        default -1
+        range -1 48
+        help
+            Some boards share one USB port between the computer and the ESP32
+            and switch it with a GPIO. SpeedyBee F7 V3: GPIO5. High gives the
+            flight controller's USB to the ESP, so the computer loses it. The
+            firmware drives this pin low at startup and never changes it.
 
 endmenu

@@ -4,7 +4,8 @@
 #   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-f7v3" \
 #          -B build_f7v3 set-target esp32s3 build
 
-# FC MSP link on UART0 (native pins GPIO43 TX / GPIO44 RX), wired to the flight controller's UART3.
+# FC MSP link on UART0 (native pins GPIO43 TX / GPIO44 RX), wired to a free UART on the flight
+# controller (1, 2, 3 or 6: set that one to MSP in Betaflight).
 CONFIG_BRIDGE_UART_PORT=0
 CONFIG_BRIDGE_UART_TX_GPIO=43
 CONFIG_BRIDGE_UART_RX_GPIO=44
@@ -13,14 +14,20 @@ CONFIG_BRIDGE_UART_RX_GPIO=44
 CONFIG_BRIDGE_BUTTON_GPIO=0
 CONFIG_BRIDGE_BUTTON_ACTIVE_LOW=y
 
-# Status LED: the onboard green LED, a plain active-high GPIO LED. (The WS2812 pins GPIO8/9/17/40
-# drive the external LED strips and are left untouched.) ACTIVE_LOW defaults to y, so it must be
-# switched off explicitly.
+# GPIO5 switches the board's USB port between the computer (low) and the ESP (high). The stock
+# firmware raises it while its app is connected. It must stay low, or Betaflight loses USB.
+CONFIG_BRIDGE_USB_SWITCH_GPIO=5
+
+# Onboard LEDs, all lit when their pin is LOW (mapped on the bench by blinking one pin at a time):
+# green GPIO37, orange GPIO4, battery bar BAT1-BAT4 GPIO33-36. (The WS2812 pins GPIO8/9/17/40 drive
+# the external LED strips and are left untouched, as are the battery LEDs.)
+# Status LED: green.
 CONFIG_BRIDGE_LED_GPIO=y
-CONFIG_BRIDGE_LED_GPIO_NUM=5
-# CONFIG_BRIDGE_LED_ACTIVE_LOW is not set
-# Second LED: the onboard orange LED, active-high, lit while the flight controller is connected.
-CONFIG_BRIDGE_LED2_GPIO_NUM=2
+CONFIG_BRIDGE_LED_GPIO_NUM=37
+CONFIG_BRIDGE_LED_ACTIVE_LOW=y
+# Second LED: orange, lit while the flight controller is connected.
+CONFIG_BRIDGE_LED2_GPIO_NUM=4
+CONFIG_BRIDGE_LED2_ACTIVE_LOW=y
 
 # Flash is 8 MB (the shared esp32s3 default) but runs in DIO: the stock firmware boots in DIO and
 # QIO is not proven on this board.
