@@ -87,6 +87,27 @@ menu "RecLink board"
         bool "Second LED is active-low"
         default n
 
+    config BRIDGE_DOWNLOAD_COMMAND
+        bool "Reboot into the ROM download mode on a command over the FC serial link"
+        default n
+        help
+            For a chip that is flashed through Betaflight's serial passthrough (SpeedyBee F7 V3):
+            a two-line text handshake on the FC UART (see dl_handshake.h) makes the running firmware
+            restart into the ROM download mode, so the next flash needs no BOOT pad on GND. Answered
+            only while the flight controller is silent and the aircraft cannot be flying.
+
+    config BRIDGE_BATBAR_GPIO
+        int "First of four battery-level LED pins, BAT1..BAT4 on consecutive GPIOs (-1 = none)"
+        default -1
+        range -1 45
+        help
+            A board with a four-LED battery bar. RecLink plays a short animation on it at power-up
+            and then shows the flight controller's battery level. SpeedyBee F7 V3: GPIO33..36.
+
+    config BRIDGE_BATBAR_ACTIVE_LOW
+        bool "Battery LEDs are active-low"
+        default y
+
     config BRIDGE_USB_SWITCH_GPIO
         int "GPIO held low so a shared USB port stays on the computer (-1 = none)"
         default -1

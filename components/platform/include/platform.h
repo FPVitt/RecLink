@@ -32,7 +32,10 @@ void platform_init(void);
 void led_service(void);                 // called from housekeeping @ 5 Hz+
 void led_request(led_pattern_t p);      // set the "base" pattern
 void led_override(led_pattern_t p, uint32_t ms);   // show p for ms, over the base pattern
-void led2_set(bool on);                  // optional second LED; does nothing on a board without one
+void platform_reboot_to_download(void);   // restart into the ROM download mode (CONFIG_BRIDGE_DOWNLOAD_COMMAND), else does nothing
+void led2_set(bool on);
+void batbar_hw_set(uint8_t mask);        // 4 battery LEDs (bit 0 = BAT1); does nothing on a board without them
+bool batbar_hw_present(void);                  // optional second LED; does nothing on a board without one
 
 // Button ----------------------------------------------------------------
 typedef enum {

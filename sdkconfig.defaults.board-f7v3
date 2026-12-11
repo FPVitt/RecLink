@@ -20,7 +20,7 @@ CONFIG_BRIDGE_USB_SWITCH_GPIO=5
 
 # Onboard LEDs, all lit when their pin is LOW (mapped on the bench by blinking one pin at a time):
 # green GPIO37, orange GPIO4, battery bar BAT1-BAT4 GPIO33-36. (The WS2812 pins GPIO8/9/17/40 drive
-# the external LED strips and are left untouched, as are the battery LEDs.)
+# the external LED strips and are left untouched.)
 # Status LED: green.
 CONFIG_BRIDGE_LED_GPIO=y
 CONFIG_BRIDGE_LED_GPIO_NUM=37
@@ -28,6 +28,13 @@ CONFIG_BRIDGE_LED_ACTIVE_LOW=y
 # Second LED: orange, lit while the flight controller is connected.
 CONFIG_BRIDGE_LED2_GPIO_NUM=4
 CONFIG_BRIDGE_LED2_ACTIVE_LOW=y
+
+# Reboot into the ROM download mode on a text command over the FC UART (flash again with no BOOT pad).
+CONFIG_BRIDGE_DOWNLOAD_COMMAND=y
+
+# Battery bar BAT1..BAT4 on GPIO33..36: a boot animation, then the flight controller's battery level.
+CONFIG_BRIDGE_BATBAR_GPIO=33
+CONFIG_BRIDGE_BATBAR_ACTIVE_LOW=y
 
 # Flash is 8 MB (the shared esp32s3 default) but runs in DIO: the stock firmware boots in DIO and
 # QIO is not proven on this board.

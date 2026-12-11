@@ -3,6 +3,7 @@
 #include "applog.h"
 #include "monoclock.h"
 #include "platform.h"
+#include "batbar.h"
 #include "cfg.h"
 #include "msp.h"
 #include "fc_state.h"
@@ -188,6 +189,28 @@ static bool rid_supervise(rid_sup_t *r, const fc_state_t *fc, const cfg_t *c, ui
     return rebaseline;
 }
 
+// The board's four battery LEDs (SpeedyBee F7 V3): a short animation at power-up, then the level the
+// flight controller reports. Called every housekeeping tick (10 Hz). A watchdog or brown-out restart
+// skips the animation: no light show while the aircraft may be flying.
+static void batbar_service(const fc_state_t *fc, uint32_t now, bool quiet_boot)
+{
+    static uint32_t t0;
+    static uint8_t  level = BATBAR_NO_LEVEL;
+    static bool     started;
+    if (!started) { started = true; t0 = now; }
+    uint8_t mask = quiet_boot ? 0xFF : batbar_boot_mask(now - t0);
+    if (mask == 0xFF) {
+        if (fc->link_up && fc->batt_cells) {
+            level = batbar_level(fc->batt_cells, fc->batt_cv, level);
+            mask = batbar_mask(level, batbar_critical(fc->batt_cells, fc->batt_cv), now);
+        } else {
+            level = BATBAR_NO_LEVEL;            // no flight controller or no battery: dark
+            mask = 0;
+        }
+    }
+    batbar_hw_set(mask);
+}
+
 static void hk_task(void *arg)
 {
     (void)arg;
@@ -196,6 +219,9 @@ static void hk_task(void *arg)
     // Was the aircraft armed when the previous boot ended? (RTC; false after a power cycle)
     bool armed_seen = flight_may_be_airborne();
     static rid_sup_t rid_sup;                    // Remote ID supervision state (static: small stack)
+    const esp_reset_reason_t rr = esp_reset_reason();
+    const bool no_boot_show = (rr == ESP_RST_TASK_WDT || rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT ||
+                               rr == ESP_RST_BROWNOUT || rr == ESP_RST_PANIC);
 
     for (;;) {
         fc_state_t fc; fc_state_get(&fc);
@@ -224,6 +250,7 @@ static void hk_task(void *arg)
         led_request(pick_led(&fc, cam_link, cam_rec, cam_asleep));
         led_service();
         led2_set(fc.link_up);               // boards with a second LED: flight controller connected
+        if (batbar_hw_present()) { batbar_service(&fc, now_ms(), no_boot_show); }
 
         // --- button --------------------------------------------
         btn_event_t be = button_poll();

@@ -52,6 +52,33 @@ void led_hw_init(void)
 #endif
 }
 
+#if CONFIG_BRIDGE_BATBAR_GPIO >= 0
+#if CONFIG_BRIDGE_BATBAR_ACTIVE_LOW
+#define BATBAR_ON 0
+#else
+#define BATBAR_ON 1
+#endif
+void batbar_hw_set(uint8_t mask)
+{
+    for (int i = 0; i < 4; i++) {
+        gpio_set_level(CONFIG_BRIDGE_BATBAR_GPIO + i, ((mask >> i) & 1) ? BATBAR_ON : !BATBAR_ON);
+    }
+}
+
+void batbar_hw_init(void)
+{
+    gpio_config_t io = { .pin_bit_mask = 0xFULL << CONFIG_BRIDGE_BATBAR_GPIO, .mode = GPIO_MODE_OUTPUT };
+    gpio_config(&io);
+    batbar_hw_set(0);
+}
+
+bool batbar_hw_present(void) { return true; }
+#else
+void batbar_hw_set(uint8_t mask) { (void)mask; }
+void batbar_hw_init(void) {}
+bool batbar_hw_present(void) { return false; }
+#endif
+
 void led2_set(bool on)
 {
 #if CONFIG_BRIDGE_LED2_GPIO_NUM >= 0

@@ -87,6 +87,30 @@ static msp_frame_t resp(uint16_t func, const uint8_t *pl, uint16_t len)
     return f;
 }
 
+static void test_parse_battery_state(void)
+{
+    fc_state_t s; memset(&s, 0, sizeof s);
+    msp_parse_ctx_t ctx; msp_parse_ctx_init(&ctx, 6);
+    // cells 4, capacity 1300, 15.9 V (0.1 V), 250 mAh, 12.50 A, state OK, 15.87 V (0.01 V)
+    uint8_t full[11] = { 4, 0x14, 0x05, 159, 250, 0, 0xE2, 0x04, 0, 0x33, 0x06 };
+    msp_frame_t f = resp(MSP_BATTERY_STATE, full, 11);
+    CHECK(msp_parse_frame(&f, &s, &ctx));
+    CHECK_EQ(s.batt_cells, 4); CHECK_EQ(s.batt_cv, 1587); CHECK_EQ(s.batt_state, 0);
+    // a reply without the 0.01 V field falls back to the whole 0.1 V
+    f = resp(MSP_BATTERY_STATE, full, 9);
+    msp_parse_frame(&f, &s, &ctx);
+    CHECK_EQ(s.batt_cells, 4); CHECK_EQ(s.batt_cv, 1590);
+    // no battery: zero cells
+    uint8_t none[11] = { 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0 };
+    f = resp(MSP_BATTERY_STATE, none, 11);
+    msp_parse_frame(&f, &s, &ctx);
+    CHECK_EQ(s.batt_cells, 0); CHECK_EQ(s.batt_cv, 0); CHECK_EQ(s.batt_state, 3);
+    // a short reply changes nothing
+    f = resp(MSP_BATTERY_STATE, full, 8);
+    s.batt_cells = 6;
+    CHECK(!msp_parse_frame(&f, &s, &ctx)); CHECK_EQ(s.batt_cells, 6);
+}
+
 static void test_parse_api_version(void)
 {
     fc_state_t s; memset(&s, 0, sizeof s);
@@ -248,6 +272,7 @@ int main(void)
     RUN(test_rx_bad_crc_and_resync);
     RUN(test_rx_oversize_rejected);
     RUN(test_parse_api_version);
+    RUN(test_parse_battery_state);
     RUN(test_parse_arm_state);
     RUN(test_parse_status_lengths);
     RUN(test_parse_variant_rc_and_errors);

@@ -3,6 +3,8 @@
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "sdkconfig.h"
+#include "esp_system.h"
+#include "soc/rtc_cntl_reg.h"
 #include "led_internal.h"
 
 static const char *TAG = "platform";
@@ -24,6 +26,15 @@ static void usb_switch_hold(void)
 }
 #endif
 
+void platform_reboot_to_download(void)
+{
+#if CONFIG_BRIDGE_DOWNLOAD_COMMAND
+    // The ROM looks at this RTC bit after a software reset and then waits for esptool on UART0.
+    REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
+    esp_restart();
+#endif
+}
+
 void platform_init(void)
 {
 #if CONFIG_BRIDGE_USB_SWITCH_GPIO >= 0
@@ -31,6 +42,7 @@ void platform_init(void)
 #endif
     rtcnv_boot_update();
     led_hw_init();
+    batbar_hw_init();
     button_hw_init();
     crash_stats_t s = rtcnv_get();
     ESP_LOGI(TAG, "boot #%lu reset=%lu wdt_recov=%lu brownout_recov=%lu",

@@ -208,6 +208,9 @@ bool msp_parse_frame(const msp_frame_t *f, fc_state_t *s, msp_parse_ctx_t *ctx)
         // spec 16.A: cells u8, cap u16, vbat u8, mAh u16, amps i16, state u8, vbat u16
         RD_GUARD(9);
         s->batt_state = rd_u8(p, 8);
+        s->batt_cells = rd_u8(p, 0);
+        // 0.01 V at offset 9 (API 1.41+); older replies only carry whole 0.1 V at offset 3
+        s->batt_cv = (size_t)(off + 11) <= f->len ? rd_u16(p, 9) : (uint16_t)(rd_u8(p, 3) * 10u);
         // crude % estimate from cell voltage is unreliable; leave batt_pct_est
         // for MSP_ANALOG-derived logic later. Keep state only.
         changed = true;

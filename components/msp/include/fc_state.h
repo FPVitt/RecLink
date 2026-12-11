@@ -52,6 +52,8 @@ typedef struct {
 
     uint8_t  batt_state;            // 0 OK 1 WARN 2 CRIT 3 NONE
     uint8_t  batt_pct_est;
+    uint8_t  batt_cells;            // cells the FC counted (0 = no battery / unknown)
+    uint16_t batt_cv;               // pack voltage, 0.01 V (0 = unknown)
 
     uint16_t osd_cols, osd_rows;    // 0 = unknown
     char     craft_name[17];

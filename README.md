@@ -154,7 +154,10 @@ firmware: see [the mod instructions](https://fpvitt.github.io/RecLink/flash/spee
 flash it from the [web installer](https://fpvitt.github.io/RecLink/flash/#fc), which goes through
 Betaflight's serial passthrough. MSP is on UART0 (the TX and RX pads, GPIO43/44), the green LED (GPIO37) shows the
 status and the orange LED (GPIO4) lights while the flight controller is connected. GPIO5 switches the
-board's USB port and is held low so Betaflight keeps it. **Not yet flight tested.**
+board's USB port and is held low so Betaflight keeps it. The web installer can ask the running firmware to restart into the ROM download mode (a two-line text handshake on the FC UART,
+answered only while the flight controller is silent and the aircraft cannot be flying). The four battery LEDs (GPIO33–36) play a
+short animation at power-up and then show the battery level the flight controller reports: one LED
+from 3.50 V per cell, then 3.65, 3.80 and 3.95 V, and BAT1 blinks below 3.30 V per cell. **Not yet flight tested.**
 
 ```sh
 idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-f7v3" \
@@ -306,7 +309,11 @@ Early development. The firmware builds for both targets and the full feature set
 is implemented, and it has been bench-tested on real ESP32-C3 hardware wired to
 a Betaflight FC and a GoPro HERO11 Black — MSP link, OSD rendering, recording
 triggers, the config portal and the settings-based zone presets all working.
-Version 0.5.1 is a **pre-release and may contain bugs**. It fixes the SpeedyBee F7 V3 build, which
+Version 0.5.2 is a **pre-release and may contain bugs**. On the SpeedyBee F7 V3 the four battery LEDs
+now play a short animation at power-up and then show the flight controller's battery level, and the web
+installer can ask the running firmware to restart into the ROM download mode. Neither has been tried on
+hardware yet.
+Version 0.5.1 (also a pre-release) fixes the SpeedyBee F7 V3 build, which
 in 0.5.0 blinked its status LED on the pin that switches the USB port, so Betaflight could not
 connect; both LEDs are now on their real pins. On one modded board the USB port, the LEDs, the
 flight controller link and GoPro pairing now work. The GoPro Labs pairing shortcut in the portal now

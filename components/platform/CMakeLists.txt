@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "platform.c" "led.c" "button.c" "twdt.c" "rtcnv.c"
+    SRCS "platform.c" "led.c" "button.c" "twdt.c" "rtcnv.c" "batbar.c"
     INCLUDE_DIRS "include"
     REQUIRES common driver esp_driver_gpio esp_driver_rmt
              esp_hw_support esp_system freertos

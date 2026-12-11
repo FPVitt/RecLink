@@ -9,6 +9,7 @@
 #include "msp_sched.h"
 #include "fc_state.h"
 #include "hdg_align.h"
+#include "dl_handshake.h"
 
 #include <string.h>
 
@@ -20,6 +21,7 @@
 #include "driver/uart.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
@@ -141,6 +143,28 @@ static void emit_event(uint8_t type, int32_t value)
     }
 }
 
+#if CONFIG_BRIDGE_DOWNLOAD_COMMAND
+// "Reboot into download mode" over this same serial link (dl_handshake.h). Only while the FC has been
+// silent (in passthrough it no longer talks MSP on this port) and the aircraft cannot be flying.
+static dl_hs_t s_dl;
+
+static void download_handshake(const uint8_t *b, int n, uint32_t now, uint32_t fc_rx_ms)
+{
+    const bool allowed = (uint32_t)(now - fc_rx_ms) > 1500 && !flight_may_be_airborne();
+    const uint32_t rnd = esp_random();
+    for (int i = 0; i < n; i++) {
+        dl_action_t a = dl_hs_feed(&s_dl, b[i], now, allowed, rnd);
+        if (a == DL_NONE) { continue; }
+        uart_write_bytes(UART_PORT, s_dl.out, strlen(s_dl.out));
+        if (a == DL_GO) {
+            uart_wait_tx_done(UART_PORT, pdMS_TO_TICKS(100));
+            applog_note("download mode requested over the FC link");
+            platform_reboot_to_download();
+        }
+    }
+}
+#endif
+
 static void uart_write_frame(uint16_t func, const uint8_t *payload, uint16_t len)
 {
     // Last line of defence: nothing forbidden ever reaches the wire, even if a
@@ -233,6 +257,9 @@ static void msp_task(void *arg)
         // ---- RX -------------------------------------------------------
         int got = uart_read_bytes(UART_PORT, rxb, sizeof(rxb), 0);
         bool published = false;
+#if CONFIG_BRIDGE_DOWNLOAD_COMMAND
+        if (got > 0) { download_handshake(rxb, got, now, st.last_rx_ms); }
+#endif
         for (int i = 0; i < got; i++) {
             msp_frame_t fr;
             bool bad = false;
