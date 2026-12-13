@@ -27,8 +27,8 @@ spare UART) and one action camera (Bluetooth LE). It is a **passenger**: it only
 *reads* from the FC and *writes text to the OSD*. It never touches arming, RC,
 PIDs, or navigation.
 
-**Have a SpeedyBee F7 V3?** You need no extra board: solder three wires and RecLink runs on the
-ESP32 already inside the flight controller. [How to do it →](https://fpvitt.github.io/RecLink/flash/speedybee-f7v3.html)
+**Have a SpeedyBee F7 V3 or F405 Mini?** You need no extra board: RecLink runs on the ESP32 already
+inside the flight controller. [How to do it →](https://fpvitt.github.io/RecLink/flash/fc-mod.html)
 
 - **Camera telemetry → Betaflight OSD.** Recording state, elapsed / remaining
   time, camera battery, SD card free space (minutes *and* GB), resolution, frame
@@ -93,8 +93,9 @@ While the Nano driver is being brought up it writes **extended logs** (System ta
 
 - **Betaflight ≥ 2025.12.0 / MSP API ≥ 1.47** — the custom OSD message support
   ([betaflight #14097](https://github.com/betaflight/betaflight/pull/14097)).
-- An ESP32-**C3** (production) or ESP32-**S3** (development) board, or a SpeedyBee F7 V3 flight
-  controller modified to run RecLink on its built-in ESP32-S3.
+- An ESP32-**C3** (production) or ESP32-**S3** (development) board, or a flight controller with a
+  built-in ESP32 that RecLink can replace the firmware of: SpeedyBee F7 V3 (modified) or SpeedyBee
+  F405 Mini.
 - A free UART on the flight controller.
 
 ---
@@ -123,8 +124,8 @@ config migration and heading logic) has host unit tests that need no ESP-IDF:
 make -C test/host        # builds with AddressSanitizer + UBSan and runs everything
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs them and builds all five board profiles (RecLink board,
-SuperMini, generic ESP32-S3, S3-Zero, SpeedyBee F7 V3) on ESP-IDF v5.4.1. `dependencies.lock` is committed, so builds of
+GitHub Actions (`.github/workflows/ci.yml`) runs them and builds all six board profiles (RecLink board,
+SuperMini, generic ESP32-S3, S3-Zero, SpeedyBee F7 V3, SpeedyBee F405 Mini) on ESP-IDF v5.4.1. `dependencies.lock` is committed, so builds of
 the same commit resolve the same components.
 
 ### Boards
@@ -156,13 +157,37 @@ Betaflight's serial passthrough. MSP is on UART0 (the TX and RX pads, GPIO43/44)
 status and the orange LED (GPIO4) lights while the flight controller is connected. GPIO5 switches the
 board's USB port and is held low so Betaflight keeps it. The web installer can ask the running firmware to restart into the ROM download mode (a two-line text handshake on the FC UART,
 answered only while the flight controller is silent and the aircraft cannot be flying). The four battery LEDs (GPIO33–36) play a
-short animation at power-up and then show the battery level the flight controller reports: one LED
-from 3.50 V per cell, then 3.65, 3.80 and 3.95 V, and BAT1 blinks below 3.30 V per cell. **Not yet flight tested.**
+short animation at power-up and then show the flight battery's level, measured on the board's own sense
+pin (GPIO10): 1 to 4 LEDs above 3.75, 3.84, 3.95 and 4.05 V per cell, and BAT1 blinks at 3.75 V or less. **Not yet flight tested.**
 
 ```sh
 idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-f7v3" \
        -B build_f7v3 set-target esp32s3 build
 ```
+
+For the **SpeedyBee F405 Mini** flight controller, RecLink can run on the ESP32-C3 already on the board.
+**Tried on one board only:** it installs, boots, animates the battery LEDs and connects to the flight controller. The ESP is already wired to the FC's UART4, set to MSP
+115200 from the factory, so nothing stays soldered. The four battery LEDs (GPIO19, 10, 6, 7) work as on
+the F7 V3, with the voltage measured on GPIO1. The board has no button RecLink can use, so the portal is
+always on while disarmed.
+
+```sh
+idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32c3;sdkconfig.defaults.board-f405mini" \
+       -B build_f405mini set-target esp32c3 build
+```
+
+See [the F405 Mini instructions](https://fpvitt.github.io/RecLink/flash/speedybee-f405mini.html) and the
+[web installer](https://fpvitt.github.io/RecLink/flash/#fc). The first flash replaces SpeedyBee's wireless firmware and needs two temporary wires (ESP TX0 to the
+FC's R3, ESP RX0 to T3) and GPIO9 (pin 15 of the chip) held to GND through 330 ohm to 1 kohm while you
+plug in USB. **Remove the propellers**, run `serialpassthrough uart3 115200 rxtx none` in the Betaflight
+CLI, close the Configurator port, and **back up the whole 4 MB flash first**:
+
+```sh
+esptool.py --chip esp32c3 -p PORT -b 115200 --before no_reset --after no_reset --no-stub read_flash 0 0x400000 backup.bin
+```
+
+Then write a full image at address 0 with the same options (`--no-stub`: the flasher stub fails to
+upload through this passthrough). Do not erase the whole chip. Later updates go through the portal.
 
 ### The button and the LED
 
@@ -309,7 +334,12 @@ Early development. The firmware builds for both targets and the full feature set
 is implemented, and it has been bench-tested on real ESP32-C3 hardware wired to
 a Betaflight FC and a GoPro HERO11 Black — MSP link, OSD rendering, recording
 triggers, the config portal and the settings-based zone presets all working.
-Version 0.5.2 is a **pre-release and may contain bugs**. On the SpeedyBee F7 V3 the four battery LEDs
+Version 0.5.3 is a **pre-release and may contain bugs**. It adds the **SpeedyBee F405 Mini** board (RecLink
+on the flight controller's built-in ESP32-C3). On one board it installs, boots, animates the battery LEDs and
+connects to the flight controller; the camera link, the battery reading and the web installer's path for this
+board have not been tried. On the SpeedyBee F7 V3 the battery LEDs now show the voltage measured on the
+board's own pin, which has not been tried on hardware either.
+Version 0.5.2 (also a pre-release): on the SpeedyBee F7 V3 the four battery LEDs
 now play a short animation at power-up and then show the flight controller's battery level, and the web
 installer can ask the running firmware to restart into the ROM download mode. Neither has been tried on
 hardware yet.

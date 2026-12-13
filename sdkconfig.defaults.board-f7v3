@@ -32,7 +32,10 @@ CONFIG_BRIDGE_LED2_ACTIVE_LOW=y
 # Reboot into the ROM download mode on a text command over the FC UART (flash again with no BOOT pad).
 CONFIG_BRIDGE_DOWNLOAD_COMMAND=y
 
-# Battery bar BAT1..BAT4 on GPIO33..36: a boot animation, then the flight controller's battery level.
+# Battery bar BAT1..BAT4 on GPIO33..36: a boot animation, then the flight battery's level, measured on
+# the board's own sense pin GPIO10 (ADC1, divider 11:1) as the original firmware does.
+CONFIG_BRIDGE_VBAT_ADC_GPIO=10
+CONFIG_BRIDGE_VBAT_DIVIDER_X10=110
 CONFIG_BRIDGE_BATBAR_GPIO=33
 CONFIG_BRIDGE_BATBAR_ACTIVE_LOW=y
 

@@ -1,0 +1,48 @@
+# Board profile: SpeedyBee F405 Mini flight controller, onboard ESP32-C3 (4 MB flash). Applied on top
+# of the esp32c3 defaults; see README "Boards". Build:
+#   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32c3;sdkconfig.defaults.board-f405mini" \
+#          -B build_f405mini set-target esp32c3 build
+
+# FC MSP link on UART1: the ESP is already wired to the flight controller's UART4 (GPIO3 TX, GPIO5 RX),
+# which Betaflight has set to MSP 115200 from the factory. No solder wire stays on the board.
+# (UART0, the TX0/RX0 pads, is used only by the ROM loader for the first flash.)
+CONFIG_BRIDGE_UART_PORT=1
+CONFIG_BRIDGE_UART_TX_GPIO=3
+CONFIG_BRIDGE_UART_RX_GPIO=5
+
+# GPIO9 is the download-mode strap. It has no pad or button: the portal is the only way in, so the
+# "Open the portal after holding the button" choice is removed.
+CONFIG_BRIDGE_BUTTON_GPIO=9
+CONFIG_BRIDGE_BUTTON_ACTIVE_LOW=y
+CONFIG_BRIDGE_NO_BUTTON=y
+
+# Status LED on GPIO0 (in the stock firmware's table; no visible LED found on it yet).
+CONFIG_BRIDGE_LED_GPIO=y
+CONFIG_BRIDGE_LED_GPIO_NUM=0
+CONFIG_BRIDGE_LED_ACTIVE_LOW=y
+
+# Battery bar, in the stock fill order (BAT1 is the last one still lit): GPIO19, 10, 6, 7, all lit when
+# LOW. The level is measured on the board's own sense pin GPIO1 (ADC1, divider 11:1).
+CONFIG_BRIDGE_BATBAR_GPIO=19
+CONFIG_BRIDGE_BATBAR_GPIO2=10
+CONFIG_BRIDGE_BATBAR_GPIO3=6
+CONFIG_BRIDGE_BATBAR_GPIO4=7
+CONFIG_BRIDGE_BATBAR_ACTIVE_LOW=y
+CONFIG_BRIDGE_VBAT_ADC_GPIO=1
+CONFIG_BRIDGE_VBAT_DIVIDER_X10=110
+
+# The stock firmware boots in DIO; QIO is not proven on this board.
+# CONFIG_ESPTOOLPY_FLASHMODE_QIO is not set
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+
+# GPIO19 is the native USB D+ pin and drives an LED: no console, USB-Serial-JTAG off.
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# CONFIG_USJ_ENABLE_USB_SERIAL_JTAG is not set
+
+# Not the official RecLink board.
+CONFIG_BRIDGE_BOARD_RECLINK=n
+
+# Release image file name: RecLink-f405mini-<version>.bin
+CONFIG_BRIDGE_IMAGE_NAME="f405mini"

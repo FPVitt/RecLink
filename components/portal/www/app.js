@@ -1612,7 +1612,8 @@ async function poll() {
   setOffline(false);
   lastStatus = s;
   $('#led-sec').hidden = !s.led_rgb;   // a plain LED cannot dim
-  $('#wifi-trig').hidden = $('#wifi-tmo').hidden = !!s.reclink_board;   // fixed on the RecLink board: always on while disarmed, never auto-closes
+  $('#wifi-trig').hidden = !!(s.reclink_board || s.no_button);   // no button to hold: always on while disarmed
+  $('#wifi-tmo').hidden = !!s.reclink_board;                    // the RecLink board's portal never auto-closes
 
   $('#fw').textContent = 'fw ' + s.fw + ' · up ' + fmtUp(s.uptime_s);
   const m = s.msp, c = s.camera, cs = s.cam_state;

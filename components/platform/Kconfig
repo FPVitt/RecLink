@@ -32,6 +32,14 @@ menu "RecLink board"
             never sampled at boot (a held button at power-up would risk
             entering the ROM bootloader instead of running firmware).
 
+    config BRIDGE_NO_BUTTON
+        bool "The board has no reachable button"
+        default n
+        help
+            The button pin is a bare chip pin (SpeedyBee F405 Mini). The portal then always opens
+            while disarmed and the "after holding the button" choice is hidden, so it cannot lock
+            you out.
+
     config BRIDGE_BUTTON_ACTIVE_LOW
         bool "Button is active-low"
         default y
@@ -41,7 +49,7 @@ menu "RecLink board"
         default ""
         help
             The build also writes RecLink-<name>-<version>.bin next to
-            fc_cam_bridge.bin (board = the RecLink PCB, supermini, s3zero).
+            fc_cam_bridge.bin (board = the RecLink PCB, supermini, s3zero, f7v3, f405mini).
             Empty falls back to the chip name.
 
     config BRIDGE_BOARD_RECLINK
@@ -87,6 +95,21 @@ menu "RecLink board"
         bool "Second LED is active-low"
         default n
 
+    config BRIDGE_VBAT_ADC_GPIO
+        int "ADC1 pin that measures the flight battery through a divider (-1 = none)"
+        default -1
+        range -1 20
+        help
+            The board's own battery-sense pin. SpeedyBee F7 V3: GPIO10, F405 Mini: GPIO1. Without it the battery LEDs
+            follow the flight controller's reading over MSP.
+
+    config BRIDGE_VBAT_DIVIDER_X10
+        int "Battery divider ratio, times 10"
+        default 110
+        range 10 1000
+        help
+            Pack voltage = voltage at the pin x this / 10. SpeedyBee F7 V3 and F405 Mini: 110 (11:1).
+
     config BRIDGE_DOWNLOAD_COMMAND
         bool "Reboot into the ROM download mode on a command over the FC serial link"
         default n
@@ -97,12 +120,28 @@ menu "RecLink board"
             only while the flight controller is silent and the aircraft cannot be flying.
 
     config BRIDGE_BATBAR_GPIO
-        int "First of four battery-level LED pins, BAT1..BAT4 on consecutive GPIOs (-1 = none)"
+        int "BAT1 pin of a four-LED battery bar (-1 = no bar)"
         default -1
         range -1 45
         help
             A board with a four-LED battery bar. RecLink plays a short animation on it at power-up
-            and then shows the flight controller's battery level. SpeedyBee F7 V3: GPIO33..36.
+            and then shows the flight battery level. SpeedyBee F7 V3: GPIO33..36 (BAT2..BAT4 follow
+            BAT1). SpeedyBee F405 Mini: GPIO19, 10, 6, 7.
+
+    config BRIDGE_BATBAR_GPIO2
+        int "BAT2 pin (-1 = 1 after BAT1)"
+        default -1
+        range -1 45
+
+    config BRIDGE_BATBAR_GPIO3
+        int "BAT3 pin (-1 = 2 after BAT1)"
+        default -1
+        range -1 45
+
+    config BRIDGE_BATBAR_GPIO4
+        int "BAT4 pin (-1 = 3 after BAT1)"
+        default -1
+        range -1 45
 
     config BRIDGE_BATBAR_ACTIVE_LOW
         bool "Battery LEDs are active-low"

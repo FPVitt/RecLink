@@ -58,16 +58,26 @@ void led_hw_init(void)
 #else
 #define BATBAR_ON 1
 #endif
+// BAT1..BAT4. A pin left at -1 follows BAT1 (consecutive GPIOs).
+#define BATBAR_PIN(n, pin) ((pin) >= 0 ? (pin) : CONFIG_BRIDGE_BATBAR_GPIO + (n))
+static const int s_batbar_pin[4] = {
+    CONFIG_BRIDGE_BATBAR_GPIO,
+    BATBAR_PIN(1, CONFIG_BRIDGE_BATBAR_GPIO2),
+    BATBAR_PIN(2, CONFIG_BRIDGE_BATBAR_GPIO3),
+    BATBAR_PIN(3, CONFIG_BRIDGE_BATBAR_GPIO4),
+};
+
 void batbar_hw_set(uint8_t mask)
 {
     for (int i = 0; i < 4; i++) {
-        gpio_set_level(CONFIG_BRIDGE_BATBAR_GPIO + i, ((mask >> i) & 1) ? BATBAR_ON : !BATBAR_ON);
+        gpio_set_level(s_batbar_pin[i], ((mask >> i) & 1) ? BATBAR_ON : !BATBAR_ON);
     }
 }
 
 void batbar_hw_init(void)
 {
-    gpio_config_t io = { .pin_bit_mask = 0xFULL << CONFIG_BRIDGE_BATBAR_GPIO, .mode = GPIO_MODE_OUTPUT };
+    gpio_config_t io = { .mode = GPIO_MODE_OUTPUT };
+    for (int i = 0; i < 4; i++) { io.pin_bit_mask |= 1ULL << s_batbar_pin[i]; }
     gpio_config(&io);
     batbar_hw_set(0);
 }

@@ -117,6 +117,9 @@ static esp_err_t h_status(httpd_req_t *r)
 #ifdef CONFIG_BRIDGE_BOARD_RECLINK
     cJSON_AddBoolToObject(j, "reclink_board", true);     // the UI hides the "Open the portal" option
 #endif
+#ifdef CONFIG_BRIDGE_NO_BUTTON
+    cJSON_AddBoolToObject(j, "no_button", true);         // the UI hides the "Open the portal" option
+#endif
 #if CONFIG_BRIDGE_LED_WS2812
     cJSON_AddBoolToObject(j, "led_rgb", true);           // only an RGB pixel can dim: the UI shows the brightness
 #endif

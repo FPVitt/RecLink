@@ -4,6 +4,7 @@
 #include "monoclock.h"
 #include "platform.h"
 #include "batbar.h"
+#include "sdkconfig.h"
 #include "cfg.h"
 #include "msp.h"
 #include "fc_state.h"
@@ -189,27 +190,47 @@ static bool rid_supervise(rid_sup_t *r, const fc_state_t *fc, const cfg_t *c, ui
     return rebaseline;
 }
 
-// The board's four battery LEDs (SpeedyBee F7 V3): a short animation at power-up, then the level the
-// flight controller reports. Called every housekeeping tick (10 Hz). A watchdog or brown-out restart
+#if CONFIG_BRIDGE_BATBAR_GPIO >= 0
+// The board's four battery LEDs (SpeedyBee F7 V3, F405 Mini): a short animation at power-up, then the level of the
+// flight battery -- measured on the board's own sense pin where it has one, else as the flight
+// controller reports it. Called every housekeeping tick (10 Hz). A watchdog or brown-out restart
 // skips the animation: no light show while the aircraft may be flying.
 static void batbar_service(const fc_state_t *fc, uint32_t now, bool quiet_boot)
 {
-    static uint32_t t0;
-    static uint8_t  level = BATBAR_NO_LEVEL;
-    static bool     started;
+    static uint32_t      t0;
+    static uint8_t       level = BATBAR_NO_LEVEL;
+    static bool          started, noted;
+    static batbar_pack_t pack;
     if (!started) { started = true; t0 = now; }
     uint8_t mask = quiet_boot ? 0xFF : batbar_boot_mask(now - t0);
     if (mask == 0xFF) {
-        if (fc->link_up && fc->batt_cells) {
-            level = batbar_level(fc->batt_cells, fc->batt_cv, level);
-            mask = batbar_mask(level, batbar_critical(fc->batt_cells, fc->batt_cv), now);
+        uint32_t mv;
+        uint8_t  cells;
+        if (vbat_hw_present()) {
+            mv    = vbat_read_mv();
+            cells = batbar_pack_step(&pack, mv);
+            // the flight controller's cell count wins over the guess from the voltage
+            if (cells && fc->link_up && fc->batt_cells) { cells = fc->batt_cells; }
         } else {
-            level = BATBAR_NO_LEVEL;            // no flight controller or no battery: dark
-            mask = 0;
+            mv    = (uint32_t)fc->batt_cv * 10u;
+            cells = fc->link_up ? fc->batt_cells : 0;
+        }
+        if (cells) {
+            level = batbar_level(cells, mv, level);
+            mask  = batbar_mask(level, now);
+            if (!noted) {                       // once per boot, to check against a meter
+                noted = true;
+                applog_note("battery %lu.%02lu V, %uS", (unsigned long)(mv / 1000),
+                            (unsigned long)(mv % 1000 / 10), cells);
+            }
+        } else {
+            level = BATBAR_NO_LEVEL;            // no battery: dark
+            mask  = 0;
         }
     }
     batbar_hw_set(mask);
 }
+#endif
 
 static void hk_task(void *arg)
 {
@@ -219,9 +240,11 @@ static void hk_task(void *arg)
     // Was the aircraft armed when the previous boot ended? (RTC; false after a power cycle)
     bool armed_seen = flight_may_be_airborne();
     static rid_sup_t rid_sup;                    // Remote ID supervision state (static: small stack)
+#if CONFIG_BRIDGE_BATBAR_GPIO >= 0
     const esp_reset_reason_t rr = esp_reset_reason();
     const bool no_boot_show = (rr == ESP_RST_TASK_WDT || rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT ||
                                rr == ESP_RST_BROWNOUT || rr == ESP_RST_PANIC);
+#endif
 
     for (;;) {
         fc_state_t fc; fc_state_get(&fc);
@@ -250,7 +273,9 @@ static void hk_task(void *arg)
         led_request(pick_led(&fc, cam_link, cam_rec, cam_asleep));
         led_service();
         led2_set(fc.link_up);               // boards with a second LED: flight controller connected
-        if (batbar_hw_present()) { batbar_service(&fc, now_ms(), no_boot_show); }
+#if CONFIG_BRIDGE_BATBAR_GPIO >= 0
+        batbar_service(&fc, now_ms(), no_boot_show);
+#endif
 
         // --- button --------------------------------------------
         btn_event_t be = button_poll();
@@ -275,8 +300,8 @@ static void hk_task(void *arg)
 
         // --- portal supervision (spec 10.1) -------------------
         const cfg_t *c = cfg_get();
-#ifdef CONFIG_BRIDGE_BOARD_RECLINK
-        bool always = true;      // official board: Wi-Fi portal always on while disarmed (off while armed)
+#if defined(CONFIG_BRIDGE_BOARD_RECLINK) || defined(CONFIG_BRIDGE_NO_BUTTON)
+        bool always = true;      // official board, or no button: portal always on while disarmed (off while armed)
 #else
         bool always = (c->wifi.portal_trigger == PORTAL_TRIG_ALWAYS_DISARMED);
 #endif
@@ -297,8 +322,8 @@ static void hk_task(void *arg)
         }
         // Remote ID first: its RID_RX request and test state feed portal_supervise's AP guard.
         bool rid_rebase = rid_supervise(&rid_sup, &fc, c, now_ms());
-#ifdef CONFIG_BRIDGE_BOARD_RECLINK
-        const bool btn_portal = false;   // the RecLink board has only a pad: its portal is always on while disarmed
+#if defined(CONFIG_BRIDGE_BOARD_RECLINK) || defined(CONFIG_BRIDGE_NO_BUTTON)
+        const bool btn_portal = false;   // a pad or nothing to press: the portal is always on while disarmed
 #else
         const bool btn_portal = (be == BTN_LONG) && c->wifi.portal_trigger == PORTAL_TRIG_BUTTON;   // only that mode uses the hold
 #endif

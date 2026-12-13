@@ -39,6 +39,9 @@ jobs:
           - name: f7v3
             target: esp32s3
             defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.board-f7v3"
+          - name: f405mini
+            target: esp32c3
+            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32c3;sdkconfig.defaults.board-f405mini"
     steps:
       - uses: actions/checkout@v4
       - name: Build ${{ matrix.name }}

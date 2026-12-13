@@ -35,7 +35,9 @@ void led_override(led_pattern_t p, uint32_t ms);   // show p for ms, over the ba
 void platform_reboot_to_download(void);   // restart into the ROM download mode (CONFIG_BRIDGE_DOWNLOAD_COMMAND), else does nothing
 void led2_set(bool on);
 void batbar_hw_set(uint8_t mask);        // 4 battery LEDs (bit 0 = BAT1); does nothing on a board without them
-bool batbar_hw_present(void);                  // optional second LED; does nothing on a board without one
+bool batbar_hw_present(void);
+bool     vbat_hw_present(void);        // the board measures the flight battery itself (CONFIG_BRIDGE_VBAT_ADC_GPIO)
+uint32_t vbat_read_mv(void);           // pack voltage in mV, 0 = unreadable                  // optional second LED; does nothing on a board without one
 
 // Button ----------------------------------------------------------------
 typedef enum {
