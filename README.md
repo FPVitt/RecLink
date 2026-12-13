@@ -177,17 +177,10 @@ idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32c3;sdkc
 ```
 
 See [the F405 Mini instructions](https://fpvitt.github.io/RecLink/flash/speedybee-f405mini.html) and the
-[web installer](https://fpvitt.github.io/RecLink/flash/#fc). The first flash replaces SpeedyBee's wireless firmware and needs two temporary wires (ESP TX0 to the
-FC's R3, ESP RX0 to T3) and GPIO9 (pin 15 of the chip) held to GND through 330 ohm to 1 kohm while you
-plug in USB. **Remove the propellers**, run `serialpassthrough uart3 115200 rxtx none` in the Betaflight
-CLI, close the Configurator port, and **back up the whole 4 MB flash first**:
-
-```sh
-esptool.py --chip esp32c3 -p PORT -b 115200 --before no_reset --after no_reset --no-stub read_flash 0 0x400000 backup.bin
-```
-
-Then write a full image at address 0 with the same options (`--no-stub`: the flasher stub fails to
-upload through this passthrough). Do not erase the whole chip. Later updates go through the portal.
+[web installer](https://fpvitt.github.io/RecLink/flash/#fc). The first flash replaces SpeedyBee's wireless firmware and needs three temporary wires: the two round pads marked
+**T R** beside the ESP32 go to the FC's R3 and T3 (T to R3, R to T3), and the **BOOT** test pad (on the other
+side, just below the STM32, not the one on the board edge) goes to GND while you plug in USB. **Remove the propellers** and use the web installer, which starts the passthrough itself.
+Later updates go through the portal.
 
 ### The button and the LED
 

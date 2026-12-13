@@ -10,7 +10,7 @@ CONFIG_BRIDGE_UART_PORT=1
 CONFIG_BRIDGE_UART_TX_GPIO=3
 CONFIG_BRIDGE_UART_RX_GPIO=5
 
-# GPIO9 is the download-mode strap. It has no pad or button: the portal is the only way in, so the
+# GPIO9 is the download-mode strap. It is only a BOOT test pad (under the STM32), not a button, so the
 # "Open the portal after holding the button" choice is removed.
 CONFIG_BRIDGE_BUTTON_GPIO=9
 CONFIG_BRIDGE_BUTTON_ACTIVE_LOW=y

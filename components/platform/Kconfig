@@ -36,7 +36,7 @@ menu "RecLink board"
         bool "The board has no reachable button"
         default n
         help
-            The button pin is a bare chip pin (SpeedyBee F405 Mini). The portal then always opens
+            The button pin is only a test pad or a bare chip pin (SpeedyBee F405 Mini). The portal then always opens
             while disarmed and the "after holding the button" choice is hidden, so it cannot lock
             you out.
 
